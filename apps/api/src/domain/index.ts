@@ -41,6 +41,7 @@ export * from "./matchmaking/lobby";
 export * from "./matchmaking/open-lobby-for";
 export * from "./matchmaking/repositories";
 export * from "./matchmaking/searching-lobby-of";
+export * from "./notification";
 export * from "./shared/domain-error";
 export * from "./shared/events";
 export * from "./shared/utc-day";

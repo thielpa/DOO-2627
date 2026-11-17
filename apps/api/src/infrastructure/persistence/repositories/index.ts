@@ -10,6 +10,7 @@ import { MikroOrmCategoryRepository } from "./mikro-orm-category.repository";
 import { MikroOrmFriendChallengeRepository } from "./mikro-orm-friend-challenge.repository";
 import { MikroOrmLobbyRepository } from "./mikro-orm-lobby.repository";
 import { MikroOrmMatchRepository } from "./mikro-orm-match.repository";
+import { MikroOrmNotificationRepository } from "./mikro-orm-notification.repository";
 import { MikroOrmPlayerRepository } from "./mikro-orm-player.repository";
 import { MikroOrmQuestionRepository } from "./mikro-orm-question.repository";
 import { MikroOrmSessionRepository } from "./mikro-orm-session.repository";
@@ -33,6 +34,7 @@ export function mikroOrmRepositories(em: EntityManager): Repositories {
     leaderboard: new MikroOrmLeaderboardQuery(em),
     // Register a RewardSource per kind of reward here (badges; later e.g. daily quests).
     rewardSources: [new BadgeRewardSource(badges)],
+    notifications: new MikroOrmNotificationRepository(em),
     transaction,
   };
 }

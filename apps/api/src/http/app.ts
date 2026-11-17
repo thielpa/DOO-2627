@@ -16,6 +16,7 @@ import { leaderboardRoutes } from "./routes/leaderboard";
 import { matchRoutes } from "./routes/matches";
 import { matchmakingRoutes } from "./routes/matchmaking";
 import { myLanguageRoutes } from "./routes/my-language";
+import { notificationRoutes } from "./routes/notifications";
 import { questRoutes } from "./routes/quests";
 import { requireSameOriginForUnsafeMethods } from "./same-origin-unsafe";
 
@@ -70,6 +71,7 @@ export function createApp({ useCases, aroundRequest, orm }: AppDependencies) {
       .route("/api/me/language", myLanguageRoutes(useCases))
       .route("/api/me/daily-quest", myDailyQuestRoutes(useCases))
       .route("/api/quests", questRoutes(useCases))
+      .route("/api/notifications", notificationRoutes(useCases))
   );
 }
 
