@@ -27,7 +27,7 @@ const start = new Date("2026-01-01T00:00:00Z");
 const at = (ms: number) => new Date(start.getTime() + ms);
 
 function newMatch() {
-  const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", {
+  const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
     turnTimeoutMs: TURN_TIMEOUT_MS,
   });
   match.start(start);
@@ -68,7 +68,7 @@ const typesOf = (events: MatchEvent[]) => events.map((e) => e.type);
 
 describe("Match", () => {
   it("is upcoming until it is started", () => {
-    const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY");
+    const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
 
     expect(match.status).toBe("UPCOMING");
     expect(match.startedAt).toBeNull();
@@ -79,7 +79,10 @@ describe("Match", () => {
 
   it("needs at least one round and a positive turn time limit", () => {
     const create = (roundCount: number, turnTimeoutMs?: number) => () =>
-      Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", { roundCount, turnTimeoutMs });
+      Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
+        roundCount,
+        turnTimeoutMs,
+      });
 
     expect(create(0)).toThrow(DomainError);
     expect(create(3, 0)).toThrow(DomainError);
@@ -513,6 +516,8 @@ describe("Match events", () => {
       playerIds: ["alice", "bob"],
       scores: { alice: 2 * QUESTIONS_PER_ROUND, bob: 0 },
       winnerId: "alice",
+      difficulty: "EASY",
+      scoringMode: "RANKED",
     });
   });
 
@@ -536,6 +541,8 @@ describe("Match events", () => {
         scores: { alice: QUESTIONS_PER_ROUND, bob: 0 },
         missedByPlayerId: "bob",
         winnerId: "alice",
+        difficulty: "EASY",
+        scoringMode: "RANKED",
       },
     ]);
   });

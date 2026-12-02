@@ -4,8 +4,7 @@ import { validator } from "hono/validator";
 import type { UseCases } from "../../application";
 import { playerIdOf, type SessionAuthEnv } from "../player-id";
 import { requireSession } from "../session-auth";
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { UUID_PATTERN } from "../uuid";
 
 const inviteBody = validator("json", (body: { username?: unknown }) => {
   if (typeof body?.username !== "string" || body.username.length === 0) {

@@ -2,7 +2,7 @@ import type { Difficulty } from "../catalog/difficulty";
 import { ANSWER_GRACE_MS, type Question } from "../catalog/question";
 import type { GameMode } from "../matchmaking/game-mode";
 import { DomainError } from "../shared/domain-error";
-import type { MatchEvent, NewEvent } from "../shared/events";
+import type { MatchEvent, NewEvent, ScoringMode } from "../shared/events";
 import { OverdueMatch } from "./overdue-match";
 import { PlayerAnswer } from "./player-answer";
 import { type ReadonlyRound, Round } from "./round";
@@ -35,6 +35,7 @@ export class Match {
     private readonly _id: string,
     private readonly _mode: GameMode,
     private readonly _difficulty: Difficulty,
+    private readonly _scoringMode: ScoringMode,
     private readonly _players: string[],
     private readonly _rounds: Round[],
     private readonly _turnTimeoutMs: number,
@@ -46,6 +47,7 @@ export class Match {
     players: [string, string],
     mode: GameMode,
     difficulty: Difficulty,
+    scoringMode: ScoringMode,
     {
       roundCount = DEFAULT_ROUND_COUNT,
       turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS,
@@ -65,7 +67,7 @@ export class Match {
       { length: roundCount },
       (_, i) => new Round(i + 1, players[i % 2] as string),
     );
-    return new Match(id, mode, difficulty, [...players], rounds, turnTimeoutMs);
+    return new Match(id, mode, difficulty, scoringMode, [...players], rounds, turnTimeoutMs);
   }
 
   get id(): string {
@@ -78,6 +80,10 @@ export class Match {
 
   get difficulty(): Difficulty {
     return this._difficulty;
+  }
+
+  get scoringMode(): ScoringMode {
+    return this._scoringMode;
   }
 
   get status(): MatchStatus {
@@ -252,26 +258,22 @@ export class Match {
       scores: this.scores(),
       missedByPlayerId,
       winnerId: this.winner(),
+      difficulty: this._difficulty,
+      scoringMode: this._scoringMode,
     });
     return true;
   }
 
-  /** Correct answers of the player; in an expired match, the answers given until then. */
   scoreOf(playerId: string): number {
     this.assertParticipant(playerId);
     return this._rounds.reduce((sum, round) => sum + round.correctCount(playerId), 0);
   }
 
-  /**
-   * The opponent's correct answers in a round as the viewer may see them: only once the viewer
-   * has finished the round themselves, or the match is over. Null while hidden.
-   */
   visibleOpponentCorrectCount(round: ReadonlyRound, viewerId: string): number | null {
     const opponentId = this.opponentOf(viewerId);
     return this.isOver() || round.isRevealedTo(viewerId) ? round.correctCount(opponentId) : null;
   }
 
-  /** The opponent's score as the viewer may see it: only revealed rounds count. */
   visibleOpponentScore(viewerId: string): number {
     return this._rounds.reduce(
       (sum, round) => sum + (this.visibleOpponentCorrectCount(round, viewerId) ?? 0),
@@ -321,6 +323,8 @@ export class Match {
       playerIds: [...this._players],
       scores: this.scores(),
       winnerId: this.winner(),
+      difficulty: this._difficulty,
+      scoringMode: this._scoringMode,
     });
   }
 

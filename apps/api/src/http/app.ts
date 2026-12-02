@@ -57,6 +57,7 @@ export function createApp({ useCases, aroundRequest, orm }: AppDependencies) {
     .route("/api/categories", categoryRoutes(useCases))
     .route("/api/matches", matchRoutes(useCases))
     .route("/api/friend-challenges", friendChallengeRoutes(useCases));
+  // TODO: Gamification: match points are served under /api/matches/:id/points; add reward routes here.
 }
 
 export type AppType = ReturnType<typeof createApp>;

@@ -6,6 +6,7 @@ export type MatchResult = "WON" | "LOST" | "DRAW" | "NO_WINNER";
 export interface MatchSummary {
   id: string;
   status: Match["status"];
+  difficulty: Match["difficulty"];
   startedAt: string | null;
   isYourTurn: boolean;
   /** Until when the player whose turn it is has to play; null once the match is over. */
@@ -20,6 +21,7 @@ export function summarize(match: Match, viewerId: string): MatchSummary {
   return {
     id: match.id,
     status: match.status,
+    difficulty: match.difficulty,
     startedAt: match.startedAt?.toISOString() ?? null,
     isYourTurn: match.whoseTurn() === viewerId,
     turnDeadline: match.turnDeadline?.toISOString() ?? null,

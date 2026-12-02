@@ -26,7 +26,9 @@ export function MatchStage({
   onAnswer,
 }: Props) {
   if (feedback) return <AnswerFeedback feedback={feedback} onNext={onNext} />;
-  if (view.result) return <MatchResult status={view.status} result={view.result} />;
+  if (view.result) {
+    return <MatchResult matchId={view.id} status={view.status} result={view.result} />;
+  }
 
   const current = view.current;
   if (current?.categories) {

@@ -8,7 +8,13 @@ import type {
   SearchResult,
   UseCases,
 } from "../src/application";
-import { type MatchEvent, OverdueMatch, QUESTIONS_PER_ROUND } from "../src/domain";
+import {
+  type GamificationEvent,
+  type MatchEvent,
+  OverdueMatch,
+  QUESTIONS_PER_ROUND,
+  WIN_BONUS,
+} from "../src/domain";
 import { createApp } from "../src/http/app";
 import { categories, questions } from "./support/fixtures";
 import { type InMemoryMatchRepository, inMemoryUseCases } from "./support/in-memory-repositories";
@@ -23,7 +29,7 @@ let app: ReturnType<typeof createApp>;
 const sessionCookies = new Map<string, string>();
 let useCases: UseCases;
 let matches: InMemoryMatchRepository;
-let events: MatchEvent[];
+let events: (MatchEvent | GamificationEvent)[];
 // Fake clock, so tests can let time pass.
 let now: Date;
 const advance = (ms: number) => {
@@ -184,6 +190,20 @@ describe("match", () => {
       "MatchCompleted",
     ]);
     expect(events.at(-1)).toMatchObject({ matchId, winnerId: await idOf(alice) });
+
+    // EASY: 5 points per correct answer, plus the win bonus.
+    const points = (player: string) => json(call(player, "GET", `/api/matches/${matchId}/points`));
+    expect(await points(alice)).toEqual({ points: total * 5 + WIN_BONUS });
+    expect(await points(bob)).toEqual({ points: 0 });
+  });
+
+  it("has no points for a match that is still running", async () => {
+    const matchId = await startMatch();
+    await playTurn(matchId, alice, true);
+
+    expect(await json(call(alice, "GET", `/api/matches/${matchId}/points`))).toEqual({
+      points: null,
+    });
   });
 
   it("shows the progress within the round", async () => {
@@ -294,6 +314,22 @@ describe("match", () => {
     expect((await call(carol, "GET", `/api/matches/${matchId}`)).status).toBe(403);
   });
 
+  it("shows the points only to the players of the match", async () => {
+    const matchId = await startMatch();
+
+    expect((await call(carol, "GET", `/api/matches/${matchId}/points`)).status).toBe(403);
+    const unknownId = crypto.randomUUID();
+    expect((await call(alice, "GET", `/api/matches/${unknownId}/points`)).status).toBe(404);
+  });
+
+  it("answers an id that is not a UUID with 404", async () => {
+    for (const path of ["/api/matches/abc", "/api/matches/abc/points"]) {
+      const res = await call(alice, "GET", path);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "Match not found" });
+    }
+  });
+
   it("counts a timeout without an option as wrong", async () => {
     const matchId = await startMatch();
     await call(alice, "POST", `/api/matches/${matchId}/category`, { categoryId: "food" });
@@ -369,6 +405,10 @@ describe("match expiry", () => {
       type: "MatchExpired",
       missedByPlayerId: await idOf(bob),
       winnerId: await idOf(alice),
+    });
+    // Won by forfeit: the win bonus only.
+    expect(await json(call(alice, "GET", `/api/matches/${matchId}/points`))).toEqual({
+      points: WIN_BONUS,
     });
   });
 

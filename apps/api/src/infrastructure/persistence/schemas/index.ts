@@ -1,6 +1,8 @@
 import type { EntitySchema } from "@mikro-orm/core";
 import { CategorySchema } from "./category.schema";
 import { FriendChallengeSchema } from "./friend-challenge.schema";
+import { RewardProgressSchema } from "./gamification/reward-progress.schema";
+import { ScoreSchema } from "./gamification/score.schema";
 import { LobbySchema } from "./lobby.schema";
 import { MatchSchema, PlayerAnswerSchema, RoundSchema } from "./match.schema";
 import { PlayerSchema } from "./player.schema";
@@ -20,4 +22,7 @@ export const schemas: EntitySchema[] = [
   PlayerAnswerSchema,
   RoundSchema,
   MatchSchema,
+  // Gamification
+  ScoreSchema,
+  RewardProgressSchema,
 ] as EntitySchema[];

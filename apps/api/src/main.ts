@@ -1,7 +1,7 @@
 import { MikroORM } from "@mikro-orm/postgresql";
 import { createUseCases } from "./application";
 import { loadConfig } from "./config";
-import type { MatchEvent } from "./domain";
+import type { GamificationEvent, MatchEvent } from "./domain";
 import { createApp } from "./http/app";
 import { InProcessEventDispatcher } from "./infrastructure/events/in-process-event-dispatcher";
 import ormConfig from "./infrastructure/persistence/mikro-orm.config";
@@ -14,15 +14,21 @@ const { port, turnTimeoutMs, expiryIntervalMs } = loadConfig();
 
 // Composition root: build infrastructure, wire it into the application and HTTP layer.
 const orm = await MikroORM.init(ormConfig);
-const events = new InProcessEventDispatcher<MatchEvent>();
+const events = new InProcessEventDispatcher<MatchEvent | GamificationEvent>();
+const useCases = createUseCases(mikroOrmRepositories(orm.em), new BunPasswordHasher(), events, {
+  turnTimeoutMs,
+});
+
 // Handlers of other contexts (notifications, gamification) subscribe here.
 for (const type of ["TurnPassed", "MatchCompleted", "MatchExpired"] as const) {
   events.subscribe(type, (event) => console.info(`[event] ${type} match=${event.matchId}`));
 }
 
-const useCases = createUseCases(mikroOrmRepositories(orm.em), new BunPasswordHasher(), events, {
-  turnTimeoutMs,
-});
+// Gamification: scores finished matches in the transaction that finished them.
+const { gamificationEventHandlers } = useCases;
+events.subscribe("MatchCompleted", gamificationEventHandlers.MatchCompleted);
+events.subscribe("MatchExpired", gamificationEventHandlers.MatchExpired);
+
 const aroundRequest = withRequestContext(orm);
 const app = createApp({ useCases, aroundRequest, orm });
 const stopExpiryJob = startExpiryJob({

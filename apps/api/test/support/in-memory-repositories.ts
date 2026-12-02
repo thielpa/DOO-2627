@@ -7,6 +7,7 @@ import type {
   FriendChallenge,
   FriendChallengeRepository,
   GameMode,
+  GamificationEvent,
   Lobby,
   LobbyRepository,
   Match,
@@ -17,6 +18,11 @@ import type {
   PlayerRepository,
   Question,
   QuestionRepository,
+  RewardProgress,
+  RewardProgressRepository,
+  RewardSource,
+  Score,
+  ScoreRepository,
   Session,
   SessionRepository,
 } from "../../src/domain";
@@ -188,13 +194,66 @@ export class InMemoryFriendChallengeRepository implements FriendChallengeReposit
   }
 }
 
+// Gamification
+
+export class InMemoryScoreRepository implements ScoreRepository {
+  readonly scores: Score[] = [];
+
+  async existsForMatch(matchId: string) {
+    return this.scores.some((score) => score.matchId === matchId);
+  }
+
+  async forPlayerInMatch(playerId: string, matchId: string) {
+    return (
+      this.scores.find((score) => score.playerId === playerId && score.matchId === matchId) ?? null
+    );
+  }
+
+  async totalPointsOf(playerId: string) {
+    return this.scores
+      .filter((score) => score.playerId === playerId)
+      .reduce((sum, score) => sum + score.points, 0);
+  }
+
+  async save(score: Score) {
+    // Like the unique index on (player, match) in the database.
+    if (await this.forPlayerInMatch(score.playerId, score.matchId)) {
+      throw new Error("The player already has a score for this match");
+    }
+    this.scores.push(score);
+  }
+}
+
+export class InMemoryRewardProgressRepository implements RewardProgressRepository {
+  private readonly progresses = new Map<string, RewardProgress>();
+  /** Players whose progress was locked; tests run one request at a time, so nothing waits. */
+  readonly lockedPlayerIds: string[] = [];
+  /** How many progresses each `save` call wrote. */
+  readonly savedBatchSizes: number[] = [];
+
+  async lockPlayer(playerId: string) {
+    this.lockedPlayerIds.push(playerId);
+  }
+
+  async forPlayer(playerId: string) {
+    return [...this.progresses.values()].filter((p) => p.playerId === playerId);
+  }
+
+  async save(...progresses: RewardProgress[]) {
+    this.savedBatchSizes.push(progresses.length);
+    for (const progress of progresses) this.progresses.set(progress.id, progress);
+  }
+}
+
 /** Use cases on in-memory repositories; `events` records every dispatched event. */
 export function inMemoryUseCases(
   categories: Category[] = [],
   questions: Question[] = [],
   options: UseCaseOptions = {},
+  rewardSources: RewardSource[] = [],
 ) {
   const matches = new InMemoryMatchRepository();
+  const scores = new InMemoryScoreRepository();
   const repositories: Repositories = {
     categories: new InMemoryCategoryRepository(categories),
     questions: new InMemoryQuestionRepository(questions),
@@ -203,22 +262,26 @@ export function inMemoryUseCases(
     players: new InMemoryPlayerRepository(),
     sessions: new InMemorySessionRepository(),
     friendChallenges: new InMemoryFriendChallengeRepository(),
+    scores,
+    rewardProgresses: new InMemoryRewardProgressRepository(),
+    rewardSources,
     transaction: { run: (work) => work() },
   };
   const passwordHasher: PasswordHasher = {
     hash: async (plaintext) => `test-hash:${plaintext}`,
     verify: async (plaintext, hash) => hash === `test-hash:${plaintext}`,
   };
-  const dispatcher = new InProcessEventDispatcher<MatchEvent>();
-  const events: MatchEvent[] = [];
-  for (const type of ["TurnPassed", "MatchCompleted", "MatchExpired"] as const) {
+  const dispatcher = new InProcessEventDispatcher<MatchEvent | GamificationEvent>();
+  const events: (MatchEvent | GamificationEvent)[] = [];
+  for (const type of ["TurnPassed", "MatchCompleted", "MatchExpired", "RewardCompleted"] as const) {
     dispatcher.subscribe(type, (event) => {
       events.push(event);
     });
   }
-  return {
-    useCases: createUseCases(repositories, passwordHasher, dispatcher, options),
-    matches,
-    events,
-  };
+  // As in main.ts.
+  const useCases = createUseCases(repositories, passwordHasher, dispatcher, options);
+  // As in main.ts.
+  dispatcher.subscribe("MatchCompleted", useCases.gamificationEventHandlers.MatchCompleted);
+  dispatcher.subscribe("MatchExpired", useCases.gamificationEventHandlers.MatchExpired);
+  return { useCases, matches, scores, events };
 }

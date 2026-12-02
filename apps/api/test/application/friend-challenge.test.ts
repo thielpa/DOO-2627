@@ -124,7 +124,7 @@ describe("friend challenge use cases", () => {
     });
   });
 
-  it("accepts only by the challenged Player and starts a SOLO_FRIEND Match", async () => {
+  it("accepts only by the challenged Player and starts a friendly SOLO_FRIEND Match", async () => {
     const ctx = setup();
     await seedPlayers(ctx.players);
     const pending = await ctx.invite.execute(challenger.id, "bob");
@@ -141,6 +141,7 @@ describe("friend challenge use cases", () => {
     expect(matches[0]).toMatchObject({
       id: accepted.matchId,
       mode: "SOLO_FRIEND",
+      scoringMode: "FRIENDLY",
       status: "STARTED",
       players: [challenger.id, challenged.id],
     });
