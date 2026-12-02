@@ -1,4 +1,5 @@
 import { Match, PlayerAnswer, Round } from "../../../domain";
+import { MatchStateType } from "./match-state.type";
 import { privateStateSchema } from "./private-state";
 
 // Rounds and answers belong to the Match aggregate, so they are stored inside the match row (jsonb).
@@ -38,8 +39,8 @@ export const MatchSchema = privateStateSchema(Match, {
     _id: { type: "uuid", primary: true, fieldName: "id" },
     _mode: { type: "string", fieldName: "mode" },
     _difficulty: { type: "string", fieldName: "difficulty" },
-    _status: { type: "string", fieldName: "status" },
     _scoringMode: { type: "string", fieldName: "scoring_mode" },
+    _state: { type: MatchStateType, fieldName: "status" },
     _players: { type: "string[]", fieldName: "players" },
     _rounds: { kind: "embedded", entity: () => Round, array: true, fieldName: "rounds" },
     _startedAt: { type: "datetime", fieldName: "started_at", nullable: true },
@@ -48,5 +49,5 @@ export const MatchSchema = privateStateSchema(Match, {
     _expiredBy: { type: "string", fieldName: "expired_by", nullable: true },
   },
   // For the expiry job, which looks for running matches past their deadline.
-  indexes: [{ properties: ["_status", "_turnDeadline"] }],
+  indexes: [{ properties: ["_state", "_turnDeadline"] }],
 });

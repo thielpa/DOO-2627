@@ -28,7 +28,7 @@ export class MikroOrmMatchRepository implements MatchRepository {
     const rows = await this.em
       .createQueryBuilder(Match)
       .select("_id" as never)
-      .where({ _status: spec.status, _turnDeadline: { $lte: spec.now } } as object)
+      .where({ _state: spec.state, _turnDeadline: { $lte: spec.now } } as object)
       .execute<{ id: string }[]>("all", false);
     return rows.map((row) => row.id);
   }
