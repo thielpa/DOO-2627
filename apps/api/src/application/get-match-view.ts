@@ -24,6 +24,7 @@ export interface CurrentRoundView {
   categories: CategoryView[] | null;
   /** The player has a question to answer; it is revealed (and its clock starts) via ShowQuestion. */
   hasQuestionToAnswer: boolean;
+  isQuestionShown: boolean;
   /** Progress of the player in this round: questions answered of `questionCount`. */
   answeredCount: number;
   questionCount: number;
@@ -87,6 +88,7 @@ function currentRoundView(
     isPlayerChooser: round.chooserId === playerId,
     categories: needsCategory ? categories.map(({ id, name }) => ({ id, name })) : null,
     hasQuestionToAnswer: isPlayerTurn && round.nextQuestionIdFor(playerId) !== null,
+    isQuestionShown: isPlayerTurn && round.shownAt !== null,
     answeredCount: round.answeredCount(playerId),
     questionCount: QUESTIONS_PER_ROUND,
   };

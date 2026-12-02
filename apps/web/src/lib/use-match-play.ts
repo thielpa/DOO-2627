@@ -22,13 +22,20 @@ export function useMatchPlay(matchId: string) {
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["match", matchId] });
 
+  const [startedRound, setStartedRound] = useState<number | null>(null);
+  const current = match.data?.current;
+  const needsStart =
+    Boolean(current?.hasQuestionToAnswer) &&
+    !current?.isQuestionShown &&
+    current?.roundNumber !== startedRound;
+
   // Showing the question starts its clock on the server. Repeating the request returns the same
   // question, so it is safe as a query; it is removed after answering to fetch the next one.
   const questionKey = ["match", matchId, "question"];
   const question = useQuery({
     queryKey: questionKey,
     queryFn: () => unwrap(api.api.matches[":id"].questions.next.$post({ param: matchParam })),
-    enabled: Boolean(match.data?.current?.hasQuestionToAnswer) && !feedback,
+    enabled: Boolean(current?.hasQuestionToAnswer) && !needsStart && !feedback,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     // A rejection (e.g. the deadline passed) will not change by retrying.
@@ -38,7 +45,10 @@ export function useMatchPlay(matchId: string) {
   const chooseCategory = useMutation({
     mutationFn: (categoryId: string) =>
       unwrap(api.api.matches[":id"].category.$post({ param: matchParam, json: { categoryId } })),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setStartedRound(current?.roundNumber ?? null);
+      refresh();
+    },
     // The match may have changed meanwhile (e.g. expired); show its current state.
     onError: refresh,
   });
@@ -72,6 +82,8 @@ export function useMatchPlay(matchId: string) {
     question,
     feedback,
     clearFeedback: () => setFeedback(null),
+    needsStart,
+    start: () => setStartedRound(current?.roundNumber ?? null),
     chooseCategory,
     answer,
     error: chooseCategory.error ?? answer.error ?? question.error,
