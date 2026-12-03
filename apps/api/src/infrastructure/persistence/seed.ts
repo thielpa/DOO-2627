@@ -1,6 +1,7 @@
 import { MikroORM } from "@mikro-orm/postgresql";
-import { AnswerOption, Category, Lobby, Match, Question } from "../../domain";
+import { AnswerOption, Badge, Category, Lobby, Match, Question } from "../../domain";
 import config from "./mikro-orm.config";
+import { badgesToSeed } from "./seed-badges";
 import { catalog } from "./seed-catalog";
 
 const TIME_LIMIT_MS = 10_000;
@@ -43,5 +44,14 @@ if ((await em.count(Category)) > 0) {
   await em.flush();
   console.log(`Seeded ${catalog.length} categories.`);
 }
+
+// Badges are seeded on their own, only the missing ones, so `--reset` leaves them (and the
+// progress players made towards them) alone.
+const existingBadges = await em.find(Badge, { id: { $in: badgesToSeed.map((badge) => badge.id) } });
+const existingIds = new Set(existingBadges.map((badge) => badge.id));
+const missingBadges = badgesToSeed.filter((badge) => !existingIds.has(badge.id));
+for (const badge of missingBadges) em.persist(badge);
+await em.flush();
+console.log(`Seeded ${missingBadges.length} badges (${existingIds.size} existed already).`);
 
 await orm.close();

@@ -1,4 +1,5 @@
 import {
+  type BadgeRepository,
   type CategoryRepository,
   DEFAULT_TURN_TIMEOUT_MS,
   type FriendChallengeRepository,
@@ -43,6 +44,7 @@ export { SESSION_LIFETIME_MS } from "./create-session";
 export type { EventDispatcher } from "./event-dispatcher";
 export type { FriendChallengeView } from "./friend-challenge-view";
 export type { GamificationEventHandlers, MatchPoints } from "./gamification";
+export { BadgeRewardSource } from "./gamification/badge/badge-reward-source";
 export type { LobbyView } from "./get-lobby";
 export type { CurrentRoundView, MatchView, RoundView } from "./get-match-view";
 export type { CategoryView } from "./list-categories";
@@ -64,6 +66,7 @@ export interface Repositories {
   sessions: SessionRepository;
   // Gamification
   scores: ScoreRepository;
+  badges: BadgeRepository;
   rewardProgresses: RewardProgressRepository;
   rewardSources: RewardSource[];
   transaction: Transaction;

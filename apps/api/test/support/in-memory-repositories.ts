@@ -1,6 +1,9 @@
 import { createUseCases, type Repositories, type UseCaseOptions } from "../../src/application";
+import { BadgeRewardSource } from "../../src/application/gamification/badge/badge-reward-source";
 import type { PasswordHasher } from "../../src/application/password-hasher";
 import type {
+  Badge,
+  BadgeRepository,
   Category,
   CategoryRepository,
   Difficulty,
@@ -245,13 +248,29 @@ export class InMemoryRewardProgressRepository implements RewardProgressRepositor
   }
 }
 
+export class InMemoryBadgeRepository implements BadgeRepository {
+  constructor(private readonly badges: Badge[] = []) {}
+
+  async all() {
+    return [...this.badges];
+  }
+
+  async save(badge: Badge) {
+    const index = this.badges.findIndex((b) => b.id === badge.id);
+    if (index === -1) this.badges.push(badge);
+    else this.badges[index] = badge;
+  }
+}
+
 /** Use cases on in-memory repositories; `events` records every dispatched event. */
 export function inMemoryUseCases(
   categories: Category[] = [],
   questions: Question[] = [],
   options: UseCaseOptions = {},
   rewardSources: RewardSource[] = [],
+  badges: Badge[] = [],
 ) {
+  const badgeRepository = new InMemoryBadgeRepository(badges);
   const matches = new InMemoryMatchRepository();
   const scores = new InMemoryScoreRepository();
   const repositories: Repositories = {
@@ -263,8 +282,9 @@ export function inMemoryUseCases(
     sessions: new InMemorySessionRepository(),
     friendChallenges: new InMemoryFriendChallengeRepository(),
     scores,
+    badges: badgeRepository,
     rewardProgresses: new InMemoryRewardProgressRepository(),
-    rewardSources,
+    rewardSources: [...rewardSources, new BadgeRewardSource(badgeRepository)],
     transaction: { run: (work) => work() },
   };
   const passwordHasher: PasswordHasher = {

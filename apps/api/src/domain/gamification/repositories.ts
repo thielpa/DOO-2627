@@ -1,3 +1,4 @@
+import type { Badge } from "./badge/badge";
 import type { RewardProgress } from "./reward-progress";
 import type { Score } from "./score";
 
@@ -12,4 +13,9 @@ export interface RewardProgressRepository {
   lockPlayer(playerId: string): Promise<void>;
   forPlayer(playerId: string): Promise<RewardProgress[]>;
   save(...progresses: RewardProgress[]): Promise<void>;
+}
+
+export interface BadgeRepository {
+  all(): Promise<Badge[]>;
+  save(badge: Badge): Promise<void>;
 }
