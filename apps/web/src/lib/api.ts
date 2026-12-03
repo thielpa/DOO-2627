@@ -17,6 +17,9 @@ export type AnswerResult = InferResponseType<
   200
 >;
 
+export type MyBadges = InferResponseType<typeof api.api.me.badges.$get, 200>;
+export type Leaderboard = InferResponseType<typeof api.api.leaderboard.$get, 200>;
+
 /** Resolves the JSON body of a successful response, throws the API's error message otherwise. */
 export async function unwrap<T>(request: Promise<ClientResponse<T>>): Promise<T> {
   const response = await request;

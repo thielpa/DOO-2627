@@ -58,9 +58,17 @@ function RootLayout() {
         <>
           {player && (
             <header className="mb-8 flex items-center justify-between border-b border-gray-200 pb-4">
-              <Link to="/" className="text-lg font-semibold text-indigo-700">
-                Languageduel
-              </Link>
+              <nav className="flex items-center gap-4">
+                <Link to="/" className="text-lg font-semibold text-indigo-700">
+                  Languageduel
+                </Link>
+                <Link to="/badges" className="text-indigo-700 hover:underline">
+                  Badges
+                </Link>
+                <Link to="/leaderboard" className="text-indigo-700 hover:underline">
+                  Leaderboard
+                </Link>
+              </nav>
               <div className="flex items-center gap-3">
                 <span>{player.username}</span>
                 <Button
