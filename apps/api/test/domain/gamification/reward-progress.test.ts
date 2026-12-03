@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { RewardProgress } from "../../../src/domain";
+import { NO_COUNTS, RewardProgress } from "../../../src/domain";
 import {
   FakeReward,
   finishedAt,
@@ -11,15 +11,17 @@ import {
 const winTwice = winMatches(2);
 
 describe("RewardProgress.evaluate", () => {
-  it("adds what the reward says the match is worth", () => {
-    const correctAnswers = new FakeReward("fake-reward", 10, (match, playerId) =>
-      match.correctAnswersOf(playerId),
-    );
+  it("adds what the match is worth to the player's counts", () => {
+    const correctAnswers = new FakeReward("fake-reward", (counts) => counts.correctAnswers >= 10);
     const progress = RewardProgress.start("p1", "bob", correctAnswers.id);
 
     progress.evaluate(correctAnswers, finishedMatch({ correctAnswers: { alice: 3, bob: 2 } }));
+    progress.evaluate(
+      correctAnswers,
+      finishedMatch({ matchId: "m2", correctAnswers: { alice: 1, bob: 3 }, winnerId: "bob" }),
+    );
 
-    expect(progress.progress).toBe(2);
+    expect(progress.counts).toEqual({ matchesPlayed: 2, matchesWon: 1, correctAnswers: 5 });
     expect(progress.status).toBe("IN_PROGRESS");
     expect(progress.pullEvents()).toEqual([]);
   });
@@ -56,7 +58,7 @@ describe("RewardProgress.evaluate", () => {
     progress.evaluate(winOnce, finishedMatch({ matchId: "m2" }));
 
     expect(progress.pullEvents().map((e) => e.matchId)).toEqual(["m1"]);
-    expect(progress.progress).toBe(1);
+    expect(progress.counts.matchesWon).toBe(1);
   });
 
   it("does not count a match that expired before anyone played", () => {
@@ -68,7 +70,7 @@ describe("RewardProgress.evaluate", () => {
       finishedMatch({ endReason: "EXPIRED", correctAnswers: {}, winnerId: null }),
     );
 
-    expect(progress.progress).toBe(0);
+    expect(progress.counts).toEqual(NO_COUNTS);
     expect(progress.status).toBe("IN_PROGRESS");
   });
 
@@ -87,15 +89,27 @@ describe("RewardProgress.evaluate", () => {
     );
 
     expect(changed).toBe(false);
-    expect(progress.progress).toBe(0);
+    expect(progress.counts).toEqual(NO_COUNTS);
   });
 
-  it("ignores a match the reward gives nothing for", () => {
+  it("counts a lost match as played, but does not complete a win reward", () => {
     const progress = RewardProgress.start("p1", "bob", winTwice.id);
 
-    // Bob lost: a win reward gives him nothing for it.
-    expect(progress.evaluate(winTwice, finishedMatch({ winnerId: "alice" }))).toBe(false);
-    expect(progress.progress).toBe(0);
+    expect(progress.evaluate(winTwice, finishedMatch({ winnerId: "alice" }))).toBe(true);
+    expect(progress.counts).toEqual({ matchesPlayed: 1, matchesWon: 0, correctAnswers: 1 });
+    expect(progress.status).toBe("IN_PROGRESS");
+  });
+
+  it("ignores a match the reward does not apply to", () => {
+    const never = new FakeReward(
+      "never",
+      () => true,
+      () => false,
+    );
+    const progress = RewardProgress.start("p1", "alice", never.id);
+
+    expect(progress.evaluate(never, finishedMatch())).toBe(false);
+    expect(progress.counts).toEqual(NO_COUNTS);
     expect(progress.status).toBe("IN_PROGRESS");
   });
 

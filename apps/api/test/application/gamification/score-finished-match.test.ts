@@ -190,9 +190,9 @@ describe("ScoreFinishedMatch", () => {
       winnerId: null,
     });
 
-    // m1: both play-twice and alice's win-once; bob lost, so his win-once gets nothing.
-    // m2: both play-twice and bob's win-once; alice's completed win-once is left out.
+    // m1: both players' play-twice and win-once (bob lost, but still played).
+    // m2: both players' play-twice and bob's win-once; alice's completed win-once is left out.
     // m3: nothing to save.
-    expect(progresses.savedBatchSizes).toEqual([3, 3, 0]);
+    expect(progresses.savedBatchSizes).toEqual([4, 3, 0]);
   });
 });

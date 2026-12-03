@@ -13,6 +13,7 @@ export * from "./catalog/repositories";
 export * from "./gamification/finished-match";
 export * from "./gamification/repositories";
 export * from "./gamification/reward";
+export * from "./gamification/reward-counts";
 export * from "./gamification/reward-progress";
 export * from "./gamification/reward-source";
 export * from "./gamification/score";
