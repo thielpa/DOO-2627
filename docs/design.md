@@ -785,6 +785,111 @@ classDiagram
 _Alternatives:_ a conditional on the game mode in Gamification (shorter now, but Gamification would
 decide for every kind of match, and a tournament could not choose).
 
+### 5.5 Badge conditions as objects, nested like a tree — Specification and Composite
+
+#### Problem in context
+
+A badge is earned when a player has reached a goal: "win a match", "answer 20 questions
+correctly", "win 5 matches _and_ answer 50 questions correctly", "play 10 matches _or_ answer 30
+questions correctly". New badges should be added without changing the code that evaluates them,
+and the web app must show how far along a player is for every locked badge. A rule written as a
+`switch` over badge kinds inside `RewardProgress` or `Badge` would change for every new goal, could
+not be combined, and could not be stored as data. The rule also has to be kept in the database,
+because badges are seeded rows, not code.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Two patterns work together.
+
+- [_Specification_](https://martinfowler.com/apsupp/spec.pdf) (Evans, Fowler): the rule is an object
+  with `isSatisfiedBy(candidate)`. Here the candidate is the player's `RewardCounts` (matches played,
+  matches won, correct answers). Besides the yes/no answer, every specification reports its
+  `progress` from 0 to 1, which the "locked" list of the web app shows. This is the general
+  `Specification<T>` that 5.3 left for later; `OverdueMatch` is not changed.
+- [_Composite_](https://refactoring.guru/design-patterns/composite) (GoF): `AllOf` and `AnyOf` hold
+  child conditions and are checked like a single one, so clients cannot tell a leaf from a tree and
+  trees can nest. `AllOf` is satisfied when every child is and shows the progress of its
+  furthest-behind child; `AnyOf` is satisfied when some child is and shows its furthest-ahead
+  child.
+
+`Badge` implements the `Reward` contract of Gamification: `appliesTo` is always true, and
+`isCompletedBy(counts)` asks its condition. `RewardProgress` keeps the counts and does not know
+that badges have conditions, so daily quests can implement `Reward` differently.
+
+**Deviations from GoF.** The leaves and composites share the interface `Condition`
+(`Specification<RewardCounts>` plus `kind` and `describe`), the Composite's _Component_. `kind`
+exists so that the tree can be stored; `describe` gives the text the web app shows. The composites
+take their children in the constructor and have no `add` / `remove`: a condition does not change
+after it is built.
+
+**Mapping to the implementation.**
+
+| Pattern role           | Concrete implementation                                                                                                                                                                                                                                | Explanation                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Specification          | [`Specification<T>`](../apps/api/src/domain/gamification/badge/specification.ts#L5-L9)                                                                                                                                                                 | `isSatisfiedBy(candidate)` and `progress(candidate)`.                                                                                                                                         |
+| Component              | [`Condition`](../apps/api/src/domain/gamification/badge/conditions.ts#L8-L12)                                                                                                                                                                          | A `Specification<RewardCounts>` that can be stored (`kind`) and described.                                                                                                                    |
+| Leaves                 | [`WinMatches`](../apps/api/src/domain/gamification/badge/conditions.ts#L36-L50), [`CorrectAnswers`](../apps/api/src/domain/gamification/badge/conditions.ts#L52-L66), [`PlayMatches`](../apps/api/src/domain/gamification/badge/conditions.ts#L68-L82) | "At least `n` of one count"; they share [`CountCondition`](../apps/api/src/domain/gamification/badge/conditions.ts#L15-L33).                                                                  |
+| Composites             | [`AllOf`](../apps/api/src/domain/gamification/badge/conditions.ts#L108-L123), [`AnyOf`](../apps/api/src/domain/gamification/badge/conditions.ts#L126-L141)                                                                                             | Hold child conditions; `every` / `some` for the check, lowest / highest child for the progress.                                                                                               |
+| Client                 | [`Badge`](../apps/api/src/domain/gamification/badge/badge.ts#L7-L34)                                                                                                                                                                                   | Holds one condition and delegates `isCompletedBy` to it.                                                                                                                                      |
+| Use of the check       | [`RewardProgress.evaluate`](../apps/api/src/domain/gamification/reward-progress.ts#L59-L71)                                                                                                                                                            | Adds the match to the counts and completes the reward when `reward.isCompletedBy(counts)`.                                                                                                    |
+| Storing the tree       | [`BadgeConditionType`](../apps/api/src/infrastructure/persistence/schemas/gamification/badge-condition.type.ts#L56-L73)                                                                                                                                | One `jsonb` column; a map from `kind` to class ([`CONDITION_BY_KIND`](../apps/api/src/infrastructure/persistence/schemas/gamification/badge-condition.type.ts#L18-L24)) rebuilds the objects. |
+| The four seeded badges | [`badgesToSeed`](../apps/api/src/infrastructure/persistence/seed-badges.ts#L10)                                                                                                                                                                        | Built from the real domain objects, so no JSON is written by hand.                                                                                                                            |
+
+**Illustration:**
+
+```mermaid
+classDiagram
+  direction LR
+  class Specification~T~ {
+    <<interface>>
+    +isSatisfiedBy(candidate) bool
+    +progress(candidate) number
+  }
+  class Condition {
+    <<interface>>
+    +kind
+    +describe() string
+  }
+  class WinMatches
+  class CorrectAnswers
+  class PlayMatches
+  class AllOf {
+    +children: Condition[]
+  }
+  class AnyOf {
+    +children: Condition[]
+  }
+  class Badge {
+    +condition: Condition
+    +isCompletedBy(counts) bool
+  }
+  Specification <|-- Condition
+  Condition <|.. WinMatches
+  Condition <|.. CorrectAnswers
+  Condition <|.. PlayMatches
+  Condition <|.. AllOf
+  Condition <|.. AnyOf
+  AllOf o--> Condition : children
+  AnyOf o--> Condition : children
+  Badge --> Condition : delegates
+```
+
+#### Consequences and alternatives
+
+- **+** A new badge is a new row with a tree of existing conditions; a new kind of goal is one new
+  class and one entry in the map of `BadgeConditionType`.
+- **+** The check and the progress come from the same object, so the list of locked badges cannot
+  disagree with the moment a badge is earned.
+- **+** Conditions are tested alone, without matches or a database.
+- **−** The stored JSON and the classes must stay in step: renaming a class does not change the
+  stored `kind`, and an unknown `kind` makes loading fail on purpose instead of giving a badge
+  without a rule.
+- **−** The conditions only see `RewardCounts`. A rule about something else (e.g. a category) needs
+  another count or a Reward that uses `appliesTo`.
+
+_Alternatives:_ a `switch` over a badge kind in `Badge` (shorter for four badges, but every new
+goal edits it and nothing can be combined), and one column per rule (no nesting).
+
 ## 6. Existing code smells and possible refactorings
 
 ### 6.1 Duplicated Code — selection rules in the repository adapters
