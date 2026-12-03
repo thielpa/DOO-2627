@@ -7,9 +7,11 @@ import { AuthenticationError } from "../application";
 import { DomainError, type DomainErrorCode } from "../domain";
 import type { SessionAuthEnv } from "./player-id";
 import { authRoutes } from "./routes/auth";
+import { myBadgesRoutes } from "./routes/badges";
 import { categoryRoutes } from "./routes/categories";
 import { friendChallengeRoutes } from "./routes/friend-challenges";
 import { healthRoutes } from "./routes/health";
+import { leaderboardRoutes } from "./routes/leaderboard";
 import { matchRoutes } from "./routes/matches";
 import { matchmakingRoutes } from "./routes/matchmaking";
 import { requireSameOriginForUnsafeMethods } from "./same-origin-unsafe";
@@ -50,14 +52,18 @@ export function createApp({ useCases, aroundRequest, orm }: AppDependencies) {
     return c.json({ error: "Internal server error" }, 500);
   });
 
-  return app
-    .route("/auth", authRoutes(useCases))
-    .route("/api/health", healthRoutes(orm))
-    .route("/api/matchmaking", matchmakingRoutes(useCases))
-    .route("/api/categories", categoryRoutes(useCases))
-    .route("/api/matches", matchRoutes(useCases))
-    .route("/api/friend-challenges", friendChallengeRoutes(useCases));
-  // TODO: Gamification: match points are served under /api/matches/:id/points; add reward routes here.
+  return (
+    app
+      .route("/auth", authRoutes(useCases))
+      .route("/api/health", healthRoutes(orm))
+      .route("/api/matchmaking", matchmakingRoutes(useCases))
+      .route("/api/categories", categoryRoutes(useCases))
+      .route("/api/matches", matchRoutes(useCases))
+      .route("/api/friend-challenges", friendChallengeRoutes(useCases))
+      // Gamification: match points are served under /api/matches/:id/points.
+      .route("/api/leaderboard", leaderboardRoutes(useCases))
+      .route("/api/me/badges", myBadgesRoutes(useCases))
+  );
 }
 
 export type AppType = ReturnType<typeof createApp>;

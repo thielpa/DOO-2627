@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { BadgeRewardSource, type Repositories } from "../../../application";
 import { MikroOrmTransaction } from "../mikro-orm-transaction";
 import { MikroOrmBadgeRepository } from "./gamification/mikro-orm-badge.repository";
+import { MikroOrmLeaderboardQuery } from "./gamification/mikro-orm-leaderboard.query";
 import { MikroOrmRewardProgressRepository } from "./gamification/mikro-orm-reward-progress.repository";
 import { MikroOrmScoreRepository } from "./gamification/mikro-orm-score.repository";
 import { MikroOrmCategoryRepository } from "./mikro-orm-category.repository";
@@ -26,6 +27,7 @@ export function mikroOrmRepositories(em: EntityManager): Repositories {
     scores: new MikroOrmScoreRepository(em),
     rewardProgresses: new MikroOrmRewardProgressRepository(em),
     badges,
+    leaderboard: new MikroOrmLeaderboardQuery(em),
     // Register a RewardSource per kind of reward here (badges; later e.g. daily quests).
     rewardSources: [new BadgeRewardSource(badges)],
     transaction: new MikroOrmTransaction(em),
