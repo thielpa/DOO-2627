@@ -750,8 +750,8 @@ resync. If the API is scaled out, option A is the next step.
 | Web client → `GET /api/notifications`, `POST /api/notifications/:id/read`             | `ComponentDiagram.drawio` (Notifications API interface) |
 
 The old arrows Match → Notification Interface and Social → Notification Interface were kept but
-rerouted; the external Notification Interface is reused (future `EmailSender`). The `.drawio`
-sources are up to date; the PDFs were not regenerated for iteration 2.
+rerouted; the external Notification Interface is reused (future `EmailSender`). The PDFs were
+exported again from the `.drawio` sources for iteration 2.
 
 **Implementation status: implemented (iteration 2).**
 
@@ -1375,13 +1375,14 @@ becomes worthwhile.
 
 ## Deliverables Iteration 2
 
-| Artifact                                 | Location                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| This design document                     | `docs/design.md` (4.3 change scenario, 5.4 to 5.9 patterns)               |
-| Event contract (authoritative)           | `apps/api/src/domain/shared/events/`; subscriber side in `docs/events.md` |
-| Domain model (draw.io XML)               | `docs/DomainModel.drawio`                                                 |
-| Component diagram (draw.io XML)          | `docs/ComponentDiagram.drawio`                                            |
-| Domain model and component diagram (PDF) | to be exported again from the draw.io files                               |
+| Artifact                         | Location                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| This design document             | `docs/design.md` (4.3 change scenario, 5.4 to 5.9 patterns)               |
+| Event contract (authoritative)   | `apps/api/src/domain/shared/events/`; subscriber side in `docs/events.md` |
+| Domain model (draw.io XML)       | `docs/DomainModel.drawio`                                                 |
+| Component diagram (draw.io XML)  | `docs/ComponentDiagram.drawio`                                            |
+| Domain model (UML class diagram) | `docs/DomainModel.pdf`                                                    |
+| Component diagram (PDF)          | `docs/ComponentDiagram.pdf`                                               |
 
 ### References
 
