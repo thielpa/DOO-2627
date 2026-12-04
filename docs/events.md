@@ -3,8 +3,7 @@
 The event contract belongs to the Match context and is the authority: the TypeScript types in
 [`apps/api/src/domain/shared/events/`](../apps/api/src/domain/shared/events/) (`DomainEvent`,
 `TurnPassed`, `MatchCompleted`, `MatchExpired`). How events are recorded, dispatched and versioned
-is described in [architecture.md](architecture.md#domain-events) and in
-[design.md](design.md) (5.2). This page only describes how the Notification context uses them.
+is described in [architecture.md](architecture.md#domain-events). This page only describes how the Notification context uses them.
 
 ## Subscriptions
 
