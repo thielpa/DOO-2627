@@ -1,4 +1,5 @@
 import type { Badge } from "./badge/badge";
+import type { DailyQuest } from "./quest/daily-quest";
 import type { RewardProgress } from "./reward-progress";
 import type { Score } from "./score";
 
@@ -18,4 +19,12 @@ export interface RewardProgressRepository {
 export interface BadgeRepository {
   all(): Promise<Badge[]>;
   save(badge: Badge): Promise<void>;
+}
+
+export interface DailyQuestRepository {
+  /** Serialize lazy creation of the three quest rows within the caller's transaction. */
+  lockPlayerOnDate(playerId: string, validOn: string): Promise<void>;
+  forPlayerOn(playerId: string, validOn: string): Promise<DailyQuest[]>;
+  byIdForPlayer(id: string, playerId: string): Promise<DailyQuest | null>;
+  saveForPlayerOn(playerId: string, validOn: string, quests: readonly DailyQuest[]): Promise<void>;
 }

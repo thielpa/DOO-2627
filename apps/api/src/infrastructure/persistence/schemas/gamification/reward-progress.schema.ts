@@ -12,6 +12,7 @@ export const RewardProgressSchema = privateStateSchema(RewardProgress, {
     _correctAnswers: { type: "integer", fieldName: "correct_answers", default: 0 },
     _status: { type: "string", fieldName: "status" },
     _completedAt: { type: "datetime", fieldName: "completed_at", nullable: true },
+    _claimedAt: { type: "datetime", fieldName: "claimed_at", nullable: true },
   },
   // One progress per player and reward; also serves the lookup of a player's progress.
   uniques: [

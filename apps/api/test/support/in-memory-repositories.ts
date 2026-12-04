@@ -13,6 +13,8 @@ import type {
   Category,
   CategoryRepository,
   Difficulty,
+  DailyQuest,
+  DailyQuestRepository,
   FriendChallenge,
   FriendChallengeRepository,
   GameMode,
@@ -226,7 +228,8 @@ export class InMemoryScoreRepository implements ScoreRepository {
 
   async save(score: Score) {
     // Like the unique index on (player, match) in the database.
-    if (await this.forPlayerInMatch(score.playerId, score.matchId)) {
+    // PostgreSQL permits multiple rows with NULL match IDs under this unique constraint.
+    if (score.matchId !== null && (await this.forPlayerInMatch(score.playerId, score.matchId))) {
       throw new Error("The player already has a score for this match");
     }
     this.scores.push(score);
@@ -265,6 +268,33 @@ export class InMemoryBadgeRepository implements BadgeRepository {
     const index = this.badges.findIndex((b) => b.id === badge.id);
     if (index === -1) this.badges.push(badge);
     else this.badges[index] = badge;
+  }
+}
+
+export class InMemoryDailyQuestRepository implements DailyQuestRepository {
+  private readonly sets = new Map<string, DailyQuest[]>();
+
+  async lockPlayerOnDate() {}
+
+  async forPlayerOn(playerId: string, validOn: string) {
+    return [...(this.sets.get(`${playerId}:${validOn}`) ?? [])];
+  }
+
+  async byIdForPlayer(id: string, playerId: string) {
+    return [...this.sets.entries()]
+      .filter(([key]) => key.startsWith(`${playerId}:`))
+      .flatMap(([, quests]) => quests)
+      .find((quest) => quest.id === id) ?? null;
+  }
+
+  async saveForPlayerOn(playerId: string, validOn: string, quests: readonly DailyQuest[]) {
+    const key = `${playerId}:${validOn}`;
+    const existing = this.sets.get(key) ?? [];
+    const types = new Set(existing.map((quest) => quest.questType));
+    if (quests.some((quest) => types.has(quest.questType))) {
+      throw new DomainError("CONFLICT", "A daily quest type already exists for this player and date");
+    }
+    this.sets.set(key, [...existing, ...quests]);
   }
 }
 
@@ -321,6 +351,7 @@ export function inMemoryUseCases(
   const matches = new InMemoryMatchRepository();
   const scores = new InMemoryScoreRepository();
   const rewardProgresses = new InMemoryRewardProgressRepository();
+  const dailyQuests = new InMemoryDailyQuestRepository();
   const players = new InMemoryPlayerRepository();
   const repositories: Repositories = {
     categories: new InMemoryCategoryRepository(categories),
@@ -334,6 +365,7 @@ export function inMemoryUseCases(
     badges: badgeRepository,
     leaderboard: new InMemoryLeaderboardQuery(scores, players),
     rewardProgresses,
+    dailyQuests,
     rewardSources: [...rewardSources, new BadgeRewardSource(badgeRepository)],
     transaction: { run: (work) => work() },
   };
@@ -343,7 +375,13 @@ export function inMemoryUseCases(
   };
   const dispatcher = new InProcessEventDispatcher<MatchEvent | GamificationEvent>();
   const events: (MatchEvent | GamificationEvent)[] = [];
-  for (const type of ["TurnPassed", "MatchCompleted", "MatchExpired", "RewardCompleted"] as const) {
+  for (const type of [
+    "TurnPassed",
+    "MatchCompleted",
+    "MatchExpired",
+    "RewardCompleted",
+    "RewardClaimed",
+  ] as const) {
     dispatcher.subscribe(type, (event) => {
       events.push(event);
     });
@@ -353,5 +391,12 @@ export function inMemoryUseCases(
   // As in main.ts.
   dispatcher.subscribe("MatchCompleted", useCases.gamificationEventHandlers.MatchCompleted);
   dispatcher.subscribe("MatchExpired", useCases.gamificationEventHandlers.MatchExpired);
-  return { useCases, matches, scores, rewardProgresses, events };
+  return {
+    useCases,
+    matches,
+    scores,
+    rewardProgresses,
+    dailyQuests,
+    events,
+  };
 }

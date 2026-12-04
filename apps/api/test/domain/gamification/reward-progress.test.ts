@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { NO_COUNTS, RewardProgress } from "../../../src/domain";
+import { WinMatchesQuest } from "../../../src/domain/gamification/quest/win-matches-quest";
 import {
   FakeReward,
   finishedAt,
@@ -57,7 +58,12 @@ describe("RewardProgress.evaluate", () => {
     progress.evaluate(winOnce, finishedMatch({ matchId: "m1" }));
     progress.evaluate(winOnce, finishedMatch({ matchId: "m2" }));
 
-    expect(progress.pullEvents().map((e) => e.matchId)).toEqual(["m1"]);
+    expect(
+      progress
+        .pullEvents()
+        .filter((event) => event.type === "RewardCompleted")
+        .map((event) => event.matchId),
+    ).toEqual(["m1"]);
     expect(progress.counts.matchesWon).toBe(1);
   });
 
@@ -120,5 +126,50 @@ describe("RewardProgress.evaluate", () => {
     expect(progress.evaluate(winOnce, finishedMatch({ matchId: "m1" }))).toBe(true);
     // Completed already: later matches change nothing.
     expect(progress.evaluate(winOnce, finishedMatch({ matchId: "m2" }))).toBe(false);
+  });
+});
+
+describe("RewardProgress.claim", () => {
+  it("claims a completed quest once and raises RewardClaimed", () => {
+    const quest = WinMatchesQuest.create("quest-1", "2026-01-01");
+    const progress = RewardProgress.start("progress-1", "alice", quest.id);
+    progress.evaluate(quest, finishedMatch());
+    progress.pullEvents();
+    const claimedAt = new Date("2026-01-01T13:00:00.000Z");
+
+    progress.claim(quest, claimedAt);
+
+    expect(progress.status).toBe("CLAIMED");
+    expect(progress.claimedAt).toEqual(claimedAt);
+    expect(progress.pullEvents()).toEqual([
+      {
+        eventId: expect.any(String),
+        type: "RewardClaimed",
+        version: 1,
+        occurredAt: claimedAt,
+        rewardId: quest.id,
+        rewardType: "DAILY_QUEST",
+        rewardName: "Win 1 match",
+        playerId: "alice",
+        pointsAwarded: 30,
+      },
+    ]);
+    expect(() => progress.claim(quest, claimedAt)).toThrow(
+      "Only a completed, unclaimed quest can be claimed",
+    );
+  });
+
+  it("rejects claims before completion and for a different quest", () => {
+    const quest = WinMatchesQuest.create("quest-1", "2026-01-01");
+    const progress = RewardProgress.start("progress-1", "alice", quest.id);
+
+    expect(() => progress.claim(quest, finishedAt)).toThrow(
+      "Only a completed, unclaimed quest can be claimed",
+    );
+    progress.evaluate(quest, finishedMatch());
+    progress.pullEvents();
+    expect(() => progress.claim(WinMatchesQuest.create("quest-2", "2026-01-01"), finishedAt)).toThrow(
+      "Reward progress does not belong to this daily quest",
+    );
   });
 });

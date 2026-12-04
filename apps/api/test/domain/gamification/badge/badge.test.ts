@@ -47,7 +47,12 @@ describe("Badge", () => {
     progress.evaluate(firstWin, finishedMatch({ matchId: "m3" }));
 
     expect(progress.status).toBe("COMPLETED");
-    expect(progress.pullEvents().map((e) => [e.rewardName, e.matchId])).toEqual([
+    expect(
+      progress
+        .pullEvents()
+        .filter((event) => event.type === "RewardCompleted")
+        .map((event) => [event.rewardName, event.matchId]),
+    ).toEqual([
       ["First win", "m1"],
     ]);
   });
