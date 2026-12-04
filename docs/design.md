@@ -785,7 +785,7 @@ classDiagram
 _Alternatives:_ a conditional on the game mode in Gamification (shorter now, but Gamification would
 decide for every kind of match, and a tournament could not choose).
 
-### 5.5 Badge conditions as objects, nested like a tree — Specification and Composite
+### 5.5. Badge conditions as objects, nested like a tree — Specification and Composite
 
 #### Problem in context
 
@@ -816,11 +816,11 @@ because badges are seeded rows, not code.
 `isCompletedBy(counts)` asks its condition. `RewardProgress` keeps the counts and does not know
 that badges have conditions, so daily quests can implement `Reward` differently.
 
-**Deviations from GoF.** The leaves and composites share the interface `Condition`
-(`Specification<RewardCounts>` plus `kind` and `describe`), the Composite's _Component_. `kind`
-exists so that the tree can be stored; `describe` gives the text the web app shows. The composites
-take their children in the constructor and have no `add` / `remove`: a condition does not change
-after it is built.
+There are two differences from GoF. First, the leaves and the composites share one interface,
+`Condition`, which plays the _Component_ role. It is a `Specification<RewardCounts>` with two more
+members: `kind`, so that the tree can be saved, and `describe`, which gives the text shown in the
+web app. Second, the composites get their children in the constructor and have no `add` or
+`remove`, because a condition never changes after it is created.
 
 **Mapping to the implementation.**
 
