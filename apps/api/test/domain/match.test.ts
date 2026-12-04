@@ -482,7 +482,7 @@ describe("Match states", () => {
   };
 
   it("has no winner and is not over while upcoming or running", () => {
-    const upcoming = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY");
+    const upcoming = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
     const running = newMatch();
     playRound(running, { alice: true });
 
