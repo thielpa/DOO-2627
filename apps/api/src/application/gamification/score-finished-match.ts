@@ -26,7 +26,7 @@ export class ScoreFinishedMatch {
     if (await this.scores.existsForMatch(match.matchId)) return;
 
     await this.awardPoints(match, now);
-    await this.evaluateRewards(match, now);
+    await this.evaluateRewards(match, match.finishedAt);
   }
 
   private async awardPoints(match: FinishedMatch, now: Date): Promise<void> {
@@ -45,10 +45,19 @@ export class ScoreFinishedMatch {
   }
 
   private async evaluateRewards(match: FinishedMatch, now: Date): Promise<void> {
-    const rewards = (
-      await Promise.all(this.rewardSources.map((source) => source.activeRewards(now)))
-    ).flat();
-    if (rewards.length === 0) return;
+    const rewardsByPlayer = new Map(
+      await Promise.all(
+        match.playerIds.map(async (playerId) => [
+          playerId,
+          (
+            await Promise.all(
+              this.rewardSources.map((source) => source.activeRewards(now, playerId)),
+            )
+          ).flat(),
+        ] as const),
+      ),
+    );
+    if ([...rewardsByPlayer.values()].every((rewards) => rewards.length === 0)) return;
 
     // Another match of the same player may finish at the same time. Locked in a fixed order, so
     // two matches sharing both players cannot wait for each other.
@@ -59,6 +68,7 @@ export class ScoreFinishedMatch {
 
     const changed: RewardProgress[] = [];
     for (const playerId of playerIds) {
+      const rewards = rewardsByPlayer.get(playerId) ?? [];
       const progressByReward = new Map(
         (await this.progresses.forPlayer(playerId)).map((p) => [p.rewardId, p]),
       );
