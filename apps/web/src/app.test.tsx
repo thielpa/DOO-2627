@@ -347,6 +347,7 @@ it("lets the chooser pick a category", async () => {
         isPlayerChooser: true,
         categories: [{ id: "food", name: "Food" }],
         hasQuestionToAnswer: false,
+        isQuestionShown: false,
         answeredCount: 0,
         questionCount: 3,
       },
@@ -376,6 +377,7 @@ it("reveals the correct answer after answering", async () => {
         isPlayerChooser: true,
         categories: null,
         hasQuestionToAnswer: true,
+        isQuestionShown: true,
         answeredCount: 0,
         questionCount: 3,
       },
@@ -398,6 +400,36 @@ it("reveals the correct answer after answering", async () => {
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 
+it("waits for Start before showing the first question of my turn", async () => {
+  const fetch = stubApi({
+    "GET /api/matches/m1": () => ({
+      ...summary,
+      rounds: [{ ...rounds[0], categoryName: "Food" }],
+      current: {
+        roundNumber: 1,
+        isPlayerChooser: false,
+        categories: null,
+        hasQuestionToAnswer: true,
+        isQuestionShown: false,
+        answeredCount: 0,
+        questionCount: 3,
+      },
+    }),
+    "POST /api/matches/m1/questions/next": () => question,
+  });
+  renderAt("/matches/m1");
+
+  expect(await screen.findByText("Round 1: Food")).toBeInTheDocument();
+  // Showing the question starts its clock, so it must not be requested before Start.
+  expect(fetch).not.toHaveBeenCalledWith(
+    expect.stringContaining("/questions/next"),
+    expect.anything(),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  expect(await screen.findByRole("button", { name: "butter" })).toBeInTheDocument();
+});
+
 it("shows the scores while waiting for the opponent", async () => {
   stubApi({
     "GET /api/matches/m1": () => ({
@@ -409,6 +441,7 @@ it("shows the scores while waiting for the opponent", async () => {
         isPlayerChooser: true,
         categories: null,
         hasQuestionToAnswer: false,
+        isQuestionShown: false,
         answeredCount: 0,
         questionCount: 3,
       },
@@ -480,6 +513,7 @@ it("shows the progress within the round and finishes it with the last question",
         isPlayerChooser: false,
         categories: null,
         hasQuestionToAnswer: true,
+        isQuestionShown: true,
         answeredCount: 2,
         questionCount: 3,
       },
@@ -546,6 +580,7 @@ it("shows the server's reason when a move is rejected", async () => {
         isPlayerChooser: true,
         categories: [{ id: "food", name: "Food" }],
         hasQuestionToAnswer: false,
+        isQuestionShown: false,
         answeredCount: 0,
         questionCount: 3,
       },

@@ -12,8 +12,18 @@ export const Route = createFileRoute("/matches/$matchId")({
 
 function MatchPage() {
   const { matchId } = Route.useParams();
-  const { match, question, feedback, clearFeedback, chooseCategory, answer, error, retry } =
-    useMatchPlay(matchId);
+  const {
+    match,
+    question,
+    feedback,
+    clearFeedback,
+    needsStart,
+    start,
+    chooseCategory,
+    answer,
+    error,
+    retry,
+  } = useMatchPlay(matchId);
 
   const backLink = (
     <Link to="/" className="text-indigo-600 underline">
@@ -66,7 +76,9 @@ function MatchPage() {
         view={view}
         feedback={feedback}
         question={question.data}
+        needsStart={needsStart}
         isBusy={chooseCategory.isPending || answer.isPending}
+        onStart={start}
         onNext={clearFeedback}
         onChooseCategory={(categoryId) => chooseCategory.mutate(categoryId)}
         onAnswer={(q, optionId, position) => answer.mutate({ question: q, optionId, position })}

@@ -215,15 +215,21 @@ describe("match", () => {
     expect(await progress()).toMatchObject({
       answeredCount: 0,
       questionCount: QUESTIONS_PER_ROUND,
+      isQuestionShown: false,
     });
     const question = await json<QuestionView>(
       call(alice, "POST", `/api/matches/${matchId}/questions/next`),
     );
+    expect(await progress()).toMatchObject({ isQuestionShown: true });
     await call(alice, "POST", `/api/matches/${matchId}/answers`, {
       questionId: question.id,
       optionId: null,
     });
-    expect(await progress()).toMatchObject({ answeredCount: 1, hasQuestionToAnswer: true });
+    expect(await progress()).toMatchObject({
+      answeredCount: 1,
+      hasQuestionToAnswer: true,
+      isQuestionShown: false,
+    });
   });
 
   it("hides the opponent's round result until you finished the round", async () => {

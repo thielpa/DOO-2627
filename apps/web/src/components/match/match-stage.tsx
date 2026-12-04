@@ -4,12 +4,15 @@ import { CategoryPicker } from "./category-picker";
 import { MatchResult } from "./match-result";
 import { QuestionCard } from "./question-card";
 import type { RoundPosition } from "./round-progress";
+import { TurnStart } from "./turn-start";
 
 interface Props {
   view: MatchView;
   feedback: Feedback | null;
   question: QuestionView | undefined;
+  needsStart: boolean;
   isBusy: boolean;
+  onStart: () => void;
   onNext: () => void;
   onChooseCategory: (categoryId: string) => void;
   onAnswer: (question: QuestionView, optionId: string | null, position: RoundPosition) => void;
@@ -20,7 +23,9 @@ export function MatchStage({
   view,
   feedback,
   question,
+  needsStart,
   isBusy,
+  onStart,
   onNext,
   onChooseCategory,
   onAnswer,
@@ -42,6 +47,19 @@ export function MatchStage({
     );
   }
   if (current?.hasQuestionToAnswer) {
+    if (needsStart) {
+      return (
+        <TurnStart
+          roundNumber={current.roundNumber}
+          categoryName={
+            view.rounds.find((round) => round.number === current.roundNumber)?.categoryName ?? null
+          }
+          answeredCount={current.answeredCount}
+          questionCount={current.questionCount}
+          onStart={onStart}
+        />
+      );
+    }
     if (!question) {
       return (
         <p className="text-center text-gray-600">
