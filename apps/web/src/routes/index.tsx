@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button } from "primereact/button";
 import { Message } from "primereact/message";
 import { Tag } from "primereact/tag";
+import { DailyQuestCard } from "../components/gamification/daily-quest-card";
 import { FriendChallengePanel } from "../components/friend-challenges/friend-challenge-panel";
 import { MyMatches } from "../components/match/my-matches";
 import { api, unwrap } from "../lib/api";
@@ -51,6 +52,8 @@ function HomePage() {
         className="self-start"
       />
       {search.isError && <Message severity="error" text={search.error.message} />}
+
+      <DailyQuestCard />
 
       <FriendChallengePanel />
 

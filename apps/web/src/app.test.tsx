@@ -29,6 +29,12 @@ function stubApi(routes: Record<string, Handler>) {
     if ((init?.method ?? "GET") === "GET" && path === "/api/friend-challenges") {
       return Response.json({ incoming: [], outgoing: [] });
     }
+    if ((init?.method ?? "GET") === "GET" && path === "/api/me/daily-quest") {
+      return Response.json({ validOn: "2026-12-04", quests: [] });
+    }
+    if ((init?.method ?? "GET") === "GET" && path === "/api/leaderboard") {
+      return Response.json({ top: [], me: null });
+    }
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal("fetch", fetch);
@@ -92,6 +98,82 @@ it("lists my matches and sends session credentials without a player ID header", 
   expect(fetch.mock.calls[0]?.[1]?.credentials).toBe("include");
   const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers);
   expect(headers.has("X-Player-Id")).toBe(false);
+});
+
+it("shows daily quest progress, claims a completed quest, and refreshes quest and score state", async () => {
+  let claimed = false;
+  let points = 10;
+  const quests = () => ({
+    validOn: "2026-12-04",
+    quests: [
+      {
+        id: "quest-play",
+        name: "Play 3 matches",
+        target: 3,
+        rewardPoints: 50,
+        progress: 3,
+        status: claimed ? "CLAIMED" : "COMPLETED",
+      },
+      {
+        id: "quest-win",
+        name: "Win 1 match",
+        target: 1,
+        rewardPoints: 30,
+        progress: 0,
+        status: "IN_PROGRESS",
+      },
+      {
+        id: "quest-answers",
+        name: "Answer 10 questions correctly",
+        target: 10,
+        rewardPoints: 40,
+        progress: 4,
+        status: "IN_PROGRESS",
+      },
+    ],
+  });
+  const fetch = stubApi({
+    "GET /api/me/daily-quest": () => quests(),
+    "GET /api/leaderboard": () => ({ top: [], me: { rank: 4, points } }),
+    "POST /api/quests/quest-play/claim": () => {
+      claimed = true;
+      points += 50;
+      return { questId: "quest-play", status: "CLAIMED", pointsAwarded: 50 };
+    },
+  });
+  renderAt("/");
+
+  expect(await screen.findByText("Play 3 matches")).toBeInTheDocument();
+  expect(screen.getByText("Progress: 3 / 3")).toBeInTheDocument();
+  expect(screen.getByText("Progress: 4 / 10")).toBeInTheDocument();
+  expect(screen.getByText("Your points: 10")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Claim" }));
+
+  expect(await screen.findByText("Reward claimed: +50 points.")).toBeInTheDocument();
+  expect(await screen.findByText("Your points: 60")).toBeInTheDocument();
+  expect(screen.getByText("Claimed")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
+  expect(
+    fetch.mock.calls.filter(
+      ([input]) => new URL(String(input), "http://localhost").pathname === "/api/me/daily-quest",
+    ),
+  ).toHaveLength(2);
+  expect(
+    fetch.mock.calls.filter(
+      ([input]) => new URL(String(input), "http://localhost").pathname === "/api/leaderboard",
+    ),
+  ).toHaveLength(2);
+});
+
+it("shows a retryable error when the daily quest request fails", async () => {
+  stubApi({
+    "GET /api/me/daily-quest": () =>
+      Response.json({ error: "Quest service unavailable" }, { status: 503 }),
+  });
+  renderAt("/");
+
+  expect(await screen.findByText("Quest service unavailable")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
 it("logs in or creates a player and sends credentials to the backend", async () => {
