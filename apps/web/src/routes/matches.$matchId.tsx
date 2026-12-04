@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProgressSpinner } from "primereact/progressspinner";
 import { LoadError } from "../components/load-error";
 import { MatchStage } from "../components/match/match-stage";
-import { MatchStatusTag, TurnTimeLeft } from "../components/match/match-status-tag";
+import { DifficultyTag, MatchStatusTag, TurnTimeLeft } from "../components/match/match-status-tag";
 import { RoundOverview } from "../components/match/round-overview";
 import { useMatchPlay } from "../lib/use-match-play";
 
@@ -49,6 +49,7 @@ function MatchPage() {
         {backLink}
         <span className="flex items-center gap-2">
           {view.isYourTurn && <TurnTimeLeft match={view} />}
+          <DifficultyTag difficulty={view.difficulty} />
           <MatchStatusTag match={view} />
         </span>
       </div>

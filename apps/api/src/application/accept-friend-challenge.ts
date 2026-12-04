@@ -40,6 +40,8 @@ export class AcceptFriendChallenge {
         this.matches,
         [challenge.challengerPlayerId, challenge.challengedPlayerId],
         "SOLO_FRIEND",
+        // Friends could arrange who wins, so their matches earn no win bonus.
+        "FRIENDLY",
         respondedAt,
         this.turnTimeoutMs,
       );

@@ -56,6 +56,7 @@ function renderAt(path: string, authenticated = true) {
 const summary: MatchSummary = {
   id: "m1",
   status: "STARTED",
+  difficulty: "MEDIUM",
   startedAt: "2026-11-05T10:00:00.000Z",
   isYourTurn: true,
   turnDeadline: new Date(Date.now() + 5 * 60 * 60 * 1000 + 60_000).toISOString(),
@@ -509,6 +510,30 @@ it("explains why an expired match was lost", async () => {
   expect(await screen.findByText("You lost.")).toBeInTheDocument();
   expect(screen.getByText("You did not play in time.")).toBeInTheDocument();
   expect(screen.getByText("Lost (timeout)")).toBeInTheDocument();
+});
+
+it("shows the points earned on the result screen", async () => {
+  stubApi({
+    "GET /api/matches/m1": () => ({
+      ...finished("m1", "COMPLETED", "WON"),
+      rounds,
+      current: null,
+    }),
+    "GET /api/matches/m1/points": () => ({ points: 85 }),
+  });
+  renderAt("/matches/m1");
+
+  expect(await screen.findByText("You won! 🎉")).toBeInTheDocument();
+  expect(await screen.findByText("+85 points")).toBeInTheDocument();
+});
+
+it("shows the difficulty of the match", async () => {
+  stubApi({
+    "GET /api/matches/m1": () => ({ ...summary, isYourTurn: false, rounds, current: null }),
+  });
+  renderAt("/matches/m1");
+
+  expect(await screen.findByText("Medium")).toBeInTheDocument();
 });
 
 it("shows the server's reason when a move is rejected", async () => {

@@ -1,4 +1,6 @@
+import type { Difficulty } from "../../catalog/difficulty";
 import type { DomainEvent } from "./domain-event";
+import type { ScoringMode } from "./scoring-mode";
 
 export interface TurnPassed extends DomainEvent {
   readonly type: "TurnPassed";
@@ -18,6 +20,8 @@ export interface MatchCompleted extends DomainEvent {
   readonly playerIds: readonly string[];
   readonly scores: Readonly<Record<string, number>>;
   readonly winnerId: string | null;
+  readonly difficulty: Difficulty;
+  readonly scoringMode: ScoringMode;
 }
 
 export interface MatchExpired extends DomainEvent {
@@ -28,6 +32,8 @@ export interface MatchExpired extends DomainEvent {
   readonly scores: Readonly<Record<string, number>>;
   readonly missedByPlayerId: string;
   readonly winnerId: string | null;
+  readonly difficulty: Difficulty;
+  readonly scoringMode: ScoringMode;
 }
 
 export type MatchEvent = TurnPassed | MatchCompleted | MatchExpired;

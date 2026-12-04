@@ -39,6 +39,7 @@ export class SearchRandomOpponent {
         this.matches,
         [first, second],
         GAME_MODE,
+        "RANKED",
         this.now(),
         this.turnTimeoutMs,
       );

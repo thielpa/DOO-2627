@@ -8,7 +8,7 @@ const start = new Date("2026-01-01T00:00:00Z");
 const later = new Date("2026-01-03T00:00:00Z");
 
 async function startedMatch(matches: InMemoryMatchRepository, id: string) {
-  const match = Match.create(id, ["alice", "bob"], "SOLO_RANDOM", "EASY");
+  const match = Match.create(id, ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
   match.start(start);
   await matches.save(match);
 }

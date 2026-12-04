@@ -33,6 +33,23 @@ export function MatchStatusTag({ match }: Props) {
   );
 }
 
+const difficultyTag: Record<MatchSummary["difficulty"], [string, string]> = {
+  EASY: ["Easy", "bg-green-100 text-green-800"],
+  MEDIUM: ["Medium", "bg-amber-100 text-amber-800"],
+  HARD: ["Hard", "bg-red-100 text-red-800"],
+};
+
+/** The difficulty of the match's questions; it decides the points per correct answer. */
+export function DifficultyTag({ difficulty }: Pick<MatchSummary, "difficulty">) {
+  const [label, colors] = difficultyTag[difficulty];
+  return (
+    <span className={`whitespace-nowrap rounded px-2 py-0.5 text-sm font-semibold ${colors}`}>
+      <i className="pi pi-gauge mr-1 text-xs" />
+      {label}
+    </span>
+  );
+}
+
 /** How long the player whose turn it is has left, e.g. "23 h left". */
 export function TurnTimeLeft({ match }: { match: Pick<MatchSummary, "turnDeadline"> }) {
   const remainingMs = useTimeLeft(match.turnDeadline);

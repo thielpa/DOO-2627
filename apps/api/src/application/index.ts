@@ -6,6 +6,9 @@ import {
   type MatchRepository,
   type PlayerRepository,
   type QuestionRepository,
+  type RewardProgressRepository,
+  type RewardSource,
+  type ScoreRepository,
   type SessionRepository,
 } from "../domain";
 import { AcceptFriendChallenge } from "./accept-friend-challenge";
@@ -16,6 +19,7 @@ import { CreateSession } from "./create-session";
 import { DeclineFriendChallenge } from "./decline-friend-challenge";
 import type { EventDispatcher } from "./event-dispatcher";
 import { ExpireOverdueMatches } from "./expire-overdue-matches";
+import { createGamificationUseCases } from "./gamification";
 import { GetLobby } from "./get-lobby";
 import { GetMatchView } from "./get-match-view";
 import { GetPlayerIdentity } from "./get-player-identity";
@@ -38,6 +42,7 @@ export type { CreatedSession } from "./create-session";
 export { SESSION_LIFETIME_MS } from "./create-session";
 export type { EventDispatcher } from "./event-dispatcher";
 export type { FriendChallengeView } from "./friend-challenge-view";
+export type { GamificationEventHandlers, MatchPoints } from "./gamification";
 export type { LobbyView } from "./get-lobby";
 export type { CurrentRoundView, MatchView, RoundView } from "./get-match-view";
 export type { CategoryView } from "./list-categories";
@@ -57,6 +62,10 @@ export interface Repositories {
   players: PlayerRepository;
   friendChallenges: FriendChallengeRepository;
   sessions: SessionRepository;
+  // Gamification
+  scores: ScoreRepository;
+  rewardProgresses: RewardProgressRepository;
+  rewardSources: RewardSource[];
   transaction: Transaction;
 }
 
@@ -67,7 +76,12 @@ export interface UseCaseOptions {
 }
 
 export function createUseCases(
-  {
+  repositories: Repositories,
+  passwordHasher: PasswordHasher,
+  events: EventDispatcher,
+  { now = () => new Date(), turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS }: UseCaseOptions = {},
+) {
+  const {
     categories,
     questions,
     lobbies,
@@ -76,11 +90,7 @@ export function createUseCases(
     sessions,
     friendChallenges,
     transaction,
-  }: Repositories,
-  passwordHasher: PasswordHasher,
-  events: EventDispatcher,
-  { now = () => new Date(), turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS }: UseCaseOptions = {},
-) {
+  } = repositories;
   return {
     authenticatePlayer: new AuthenticatePlayer(players, passwordHasher),
     getPlayerIdentity: new GetPlayerIdentity(players),
@@ -113,6 +123,7 @@ export function createUseCases(
     showQuestion: new ShowQuestion(matches, questions, transaction, now),
     answerQuestion: new AnswerQuestion(matches, questions, transaction, events, now),
     expireOverdueMatches: new ExpireOverdueMatches(matches, transaction, events, now),
+    ...createGamificationUseCases(repositories, events, now),
   };
 }
 

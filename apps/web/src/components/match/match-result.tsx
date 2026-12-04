@@ -1,5 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { MatchSummary } from "../../lib/api";
+import { api, type MatchSummary, unwrap } from "../../lib/api";
 
 type Result = NonNullable<MatchSummary["result"]>;
 
@@ -18,14 +19,16 @@ const expiryReason: Partial<Record<Result, string>> = {
 };
 
 interface Props {
+  matchId: string;
   status: MatchSummary["status"];
   result: Result;
 }
 
-export function MatchResult({ status, result }: Props) {
+export function MatchResult({ matchId, status, result }: Props) {
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <p className="text-2xl font-bold">{resultText[result]}</p>
+      <EarnedPoints matchId={matchId} />
       {status === "EXPIRED" && (
         <p className="text-gray-600">
           <i className="pi pi-hourglass mr-2" />
@@ -36,5 +39,18 @@ export function MatchResult({ status, result }: Props) {
         Play again
       </Link>
     </div>
+  );
+}
+
+function EarnedPoints({ matchId }: { matchId: string }) {
+  const points = useQuery({
+    queryKey: ["match", matchId, "points"],
+    queryFn: () => unwrap(api.api.matches[":id"].points.$get({ param: { id: matchId } })),
+  });
+  if (points.data?.points == null) return null;
+  return (
+    <p className="text-lg font-semibold text-indigo-700">
+      <i className="pi pi-star-fill mr-2" />+{points.data.points} points
+    </p>
   );
 }
