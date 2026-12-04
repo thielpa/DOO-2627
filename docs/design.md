@@ -912,7 +912,7 @@ refactoring that led to this pattern.
 **Pattern and rationale.** [_State_](https://refactoring.guru/design-patterns/state) (GoF): `Match` holds a state object, one class per status, and
 delegates every status-dependent decision to it. Each state defines its own transitions (here the state
 returns the successor), so an illegal transition throws. Actions forbid
-by default, so a state overrides only what it allows. The queries `isOver` and `winner` are
+by default (e.g. `complete` or `expire`), so a state overrides only what it allows. The queries `isOver` and `winner` are
 abstract, so every state must answer them. The database keeps the plain `status` column and converts it to/from the state object.
 
 **Mapping to the implementation.**
@@ -983,14 +983,35 @@ classDiagram
 
 #### Consequences and alternatives
 
-- **+** Each status's rules are in one class, and illegal transitions are rejected by the state
-  itself.
-- **+** A new status is a new class plus an entry in `STATE_BY_STATUS`. The compiler enforces the
-  entry and the abstract queries, and a forgotten action fails loudly.
-- **−** Five classes for four conditionals, close to the break-even point. (at least now)
-- **−** A little complexity added with the conversion from/to database.
+- **+** The rules of one status are in one class. The rule "An expired match is won by the player who did
+  not miss the deadline" is only in
+  [`ExpiredState.winner`](../apps/api/src/domain/match/match-state.ts#L113-L116), and the score
+  comparison only in [`CompletedState.winner`](../apps/api/src/domain/match/match-state.ts#L97-L103). This leads to clear separation of concerns as the ExpiredState is the only one that handles the winner calculation.
+- **+** `Match` has no status guards any more. Every move (choose a category, show a question,
+  answer) goes through [`requireCurrentRound`](../apps/api/src/domain/match/match.ts#L365-L367), so
+  a move on an upcoming or finished match is rejected in one place. `start()` on a running match or
+  `complete()` on an expired one throws a `CONFLICT` from the base class, because they do not have this methods overridden.
+- **+** A new status such as `FORFEITED` (from 6.2) is a `ForfeitedState` with `isOver` and
+  `winner`, a `forfeit()` in `StartedState`, and an entry in
+  [`STATE_BY_STATUS`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L12-L17).
+  The compiler reports a missing query or map entry. A forgotten action
+  throws instead of silently doing nothing. The existing states do not change.
+- **−** Five classes replace four conditionals. `UpcomingState` and `StartedState` only answer
+  `false`/`null` to the queries. The pattern pays off with the next status, not yet now.
+- **−** The transitions are spread over the state classes. The state diagram above is the only
+  place where they can be seen together.
+- **−** The persistence needs a custom type
+  ([`MatchStateType`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L19-L37))
+  to convert the column to a state and back, and `OverdueMatch` now holds a `StartedState` instead of
+  the string `"STARTED"`. This introduces more complexity in saving the states. An unknown value in the column only fails when the match is loaded.
 
-_Alternatives:_ Keeping the conditionals as is not removing the code smell.
+_Alternatives:_
+
+- Keep the `if`s on the status string: the least code, but the smell stays, and a new state e.g. `FORFEITED` would
+  have to be added to `start`, `isOver`, `activeRound` and `winner` by hand. If a place is missed this would cause most likely a bug.
+- An exhaustive `switch` on the `MatchStatus` union with a `never` check in each method: the
+  compiler then reports a forgotten case as well, without new classes. The rules stay sorted by
+  method instead of by status, so the rules of one status are still spread over `Match`. Also this would not fix the code smell `Switch Statements`.
 
 ## 6. Existing code smells and possible refactorings
 
