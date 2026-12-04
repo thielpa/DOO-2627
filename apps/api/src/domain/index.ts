@@ -22,6 +22,7 @@ export * from "./gamification/reward-source";
 export * from "./gamification/score";
 export * from "./gamification/scoring-strategy";
 export * from "./match/match";
+export * from "./match/match-state";
 export * from "./match/overdue-match";
 export * from "./match/player-answer";
 export * from "./match/repositories";

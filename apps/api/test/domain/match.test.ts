@@ -469,6 +469,45 @@ describe("Match expiry", () => {
   });
 });
 
+describe("Match states", () => {
+  const completedMatch = () => {
+    const match = newMatch();
+    for (let i = 0; i < 3; i++) playRound(match, { alice: true });
+    return match;
+  };
+  const expiredMatch = () => {
+    const match = newMatch();
+    match.expireIfOverdue(at(TURN_TIMEOUT_MS));
+    return match;
+  };
+
+  it("has no winner and is not over while upcoming or running", () => {
+    const upcoming = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
+    const running = newMatch();
+    playRound(running, { alice: true });
+
+    for (const match of [upcoming, running]) {
+      expect(match.isOver()).toBe(false);
+      expect(match.winner()).toBeNull();
+    }
+  });
+
+  it("cannot be started again once over", () => {
+    expect(() => completedMatch().start(start)).toThrow("Only an upcoming match can be started");
+    expect(() => expiredMatch().start(start)).toThrow("Only an upcoming match can be started");
+  });
+
+  it("cannot be played once completed", () => {
+    const match = completedMatch();
+
+    expect(match.currentRound()).toBeUndefined();
+    expect(() => match.questionToShow("alice", start)).toThrow("The match is not running");
+    expect(() => match.answer("bob", question("r1q1"), "ok", start)).toThrow(
+      "The match is not running",
+    );
+  });
+});
+
 describe("Match events", () => {
   it("records TurnPassed only when the turn goes to the other player", () => {
     const match = newMatch();

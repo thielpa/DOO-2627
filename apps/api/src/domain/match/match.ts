@@ -3,11 +3,10 @@ import { ANSWER_GRACE_MS, type Question } from "../catalog/question";
 import type { GameMode } from "../matchmaking/game-mode";
 import { DomainError } from "../shared/domain-error";
 import type { MatchEvent, NewEvent, ScoringMode } from "../shared/events";
+import { type MatchState, type MatchStatus, UpcomingState } from "./match-state";
 import { OverdueMatch } from "./overdue-match";
 import { PlayerAnswer } from "./player-answer";
 import { type ReadonlyRound, Round } from "./round";
-
-export type MatchStatus = "UPCOMING" | "STARTED" | "COMPLETED" | "EXPIRED";
 
 export const QUESTIONS_PER_ROUND = 3;
 const DEFAULT_ROUND_COUNT = 3;
@@ -25,8 +24,8 @@ export interface MatchOptions {
  */
 export class Match {
   private _events?: MatchEvent[];
-  // TODO: Check if State pattern would apply here
-  private _status: MatchStatus = "UPCOMING";
+  /** State pattern for the match state  */
+  private _state: MatchState = new UpcomingState();
   private _startedAt: Date | null = null;
   private _turnDeadline: Date | null = null;
   private _expiredBy: string | null = null;
@@ -87,7 +86,7 @@ export class Match {
   }
 
   get status(): MatchStatus {
-    return this._status;
+    return this._state.status;
   }
 
   get players(): readonly string[] {
@@ -121,7 +120,7 @@ export class Match {
   }
 
   isOver(): boolean {
-    return this._status === "COMPLETED" || this._status === "EXPIRED";
+    return this._state.isOver();
   }
 
   isOverdue(now: Date): boolean {
@@ -129,7 +128,7 @@ export class Match {
   }
 
   currentRound(): ReadonlyRound | undefined {
-    return this.activeRound();
+    return this._state.currentRound(this._rounds);
   }
 
   whoseTurn(): string | null {
@@ -145,10 +144,7 @@ export class Match {
   }
 
   start(now: Date): void {
-    if (this._status !== "UPCOMING") {
-      throw new DomainError("CONFLICT", "Only an upcoming match can be started");
-    }
-    this._status = "STARTED";
+    this._state = this._state.start();
     this._startedAt = now;
     this._turnDeadline = this.deadlineFrom(now);
     this._rounds[0]?.start();
@@ -246,7 +242,7 @@ export class Match {
   expireIfOverdue(now: Date): boolean {
     if (!this.isOverdue(now)) return false;
     const missedByPlayerId = this.whoseTurn() as string;
-    this._status = "EXPIRED";
+    this._state = this._state.expire();
     this._expiredBy = missedByPlayerId;
     this._turnDeadline = null;
     this.recordEvent({
@@ -282,21 +278,11 @@ export class Match {
   }
 
   /**
-   * The winning player, or null while the match runs or when nobody won. A completed match is
-   * won by the higher score (null on a draw); an expired one by the player who did not miss the
-   * deadline, unless it expired before anyone answered a question.
+   * The winning player, or null while the match runs or when nobody won. How the winner is
+   * decided depends on how the match ended, so the delegate to state object.
    */
   winner(): string | null {
-    if (this._status === "EXPIRED") {
-      const hasAnyoneAnswered = this._rounds.some((round) => round.answers.length > 0);
-      return hasAnyoneAnswered ? this.opponentOf(this._expiredBy as string) : null;
-    }
-    if (this._status !== "COMPLETED") return null;
-    const [first, second] = this._players as [string, string];
-    const firstScore = this.scoreOf(first);
-    const secondScore = this.scoreOf(second);
-    if (firstScore === secondScore) return null;
-    return firstScore > secondScore ? first : second;
+    return this._state.winner(this);
   }
 
   pullEvents(): MatchEvent[] {
@@ -313,7 +299,7 @@ export class Match {
       this._turnDeadline = this.deadlineFrom(now);
       return;
     }
-    this._status = "COMPLETED";
+    this._state = this._state.complete();
     this._turnDeadline = null;
     this.recordEvent({
       type: "MatchCompleted",
@@ -356,11 +342,6 @@ export class Match {
     this._events.push({ ...event, eventId: crypto.randomUUID() });
   }
 
-  private activeRound(): Round | undefined {
-    if (this._status !== "STARTED") return undefined;
-    return this._rounds.find((round) => round.status === "STARTED");
-  }
-
   private requireTurnWithCategory(playerId: string, now: Date): Round {
     this.assertParticipant(playerId);
     const round = this.requirePlayableRound(now);
@@ -383,9 +364,7 @@ export class Match {
   }
 
   private requireCurrentRound(): Round {
-    const round = this.activeRound();
-    if (!round) throw new DomainError("CONFLICT", "The match is not running");
-    return round;
+    return this._state.playableRound(this._rounds);
   }
 
   assertParticipant(playerId: string): void {

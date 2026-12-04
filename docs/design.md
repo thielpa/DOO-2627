@@ -325,7 +325,7 @@ option is the correct one and that it was given within the time limit. The Match
 and does not look at the content of the answer. A given answer is the id of the chosen option
 (`optionId`). It is sent by the [client](../apps/web/src/components/match/question-card.tsx#L50-L60),
 passed through the API and the use case to
-[`Match.answer`](../apps/api/src/domain/match/match.ts#L216-L244), and stored in
+[`Match.answer`](../apps/api/src/domain/match/match.ts#L212-L240), and stored in
 [`PlayerAnswer`](../apps/api/src/domain/match/player-answer.ts#L6). After answering, the client is
 told the id of the correct option.
 
@@ -447,9 +447,9 @@ done in the database. A second adapter keeps the aggregates in memory for the te
 | Target (Repository interface) | [`CategoryRepository`](../apps/api/src/domain/catalog/repositories.ts#L19), [`QuestionRepository`](../apps/api/src/domain/catalog/repositories.ts#L5), [`LobbyRepository`](../apps/api/src/domain/matchmaking/repositories.ts#L5), [`MatchRepository`](../apps/api/src/domain/match/repositories.ts#L4)                                                                                                                                                                                                | One interface per aggregate, in the aggregate's bounded context. Category and Question are read-only, so they have no `save`. |
 | Adapter                       | [`MikroOrmCategoryRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-category.repository.ts#L4), [`MikroOrmQuestionRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L4), [`MikroOrmLobbyRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L5), [`MikroOrmMatchRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L5) | Implements the interface by calling the ORM.                                                                                  |
 | Adaptee                       | MikroORM `EntityManager`, passed to each adapter's constructor (e.g. [here](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L6))                                                                                                                                                                                                                                                                                                                                 | Knows SQL, locks and the identity map, but nothing about the domain's terms.                                                  |
-| Second adapter (tests)        | [`InMemoryCategoryRepository`](../apps/api/test/support/in-memory-repositories.ts#L32), [`InMemoryQuestionRepository`](../apps/api/test/support/in-memory-repositories.ts#L40), [`InMemoryLobbyRepository`](../apps/api/test/support/in-memory-repositories.ts#L61), [`InMemoryMatchRepository`](../apps/api/test/support/in-memory-repositories.ts#L92)                                                                                                                                               | The same interfaces, implemented with `Map`s and arrays.                                                                      |
-| Client                        | Use cases via the [`Repositories`](../apps/api/src/application/index.ts#L57-L70) bundle                                                                                                                                                                                                                                                                                                                                                                                                                | Only the interfaces are visible to them.                                                                                      |
-| Choosing the adapter          | [`mikroOrmRepositories`](../apps/api/src/infrastructure/persistence/repositories/index.ts#L14-L30), used in [`main.ts`](../apps/api/src/main.ts#L18); tests: [`inMemoryUseCases`](../apps/api/test/support/in-memory-repositories.ts#L249)                                                                                                                                                                                                                                                             | The composition root decides which adapter the use cases get.                                                                 |
+| Second adapter (tests)        | [`InMemoryCategoryRepository`](../apps/api/test/support/in-memory-repositories.ts#L41), [`InMemoryQuestionRepository`](../apps/api/test/support/in-memory-repositories.ts#L49), [`InMemoryLobbyRepository`](../apps/api/test/support/in-memory-repositories.ts#L70), [`InMemoryMatchRepository`](../apps/api/test/support/in-memory-repositories.ts#L101)                                                                                                                                              | The same interfaces, implemented with `Map`s and arrays.                                                                      |
+| Client                        | Use cases via the [`Repositories`](../apps/api/src/application/index.ts#L68-L83) bundle                                                                                                                                                                                                                                                                                                                                                                                                                | Only the interfaces are visible to them.                                                                                      |
+| Choosing the adapter          | [`mikroOrmRepositories`](../apps/api/src/infrastructure/persistence/repositories/index.ts#L16-L35), used in [`main.ts`](../apps/api/src/main.ts#L18); tests: [`inMemoryUseCases`](../apps/api/test/support/in-memory-repositories.ts#L313)                                                                                                                                                                                                                                                             | The composition root decides which adapter the use cases get.                                                                 |
 
 How the adapters translate the domain's operations:
 
@@ -527,8 +527,8 @@ the same transaction.
 | Pattern role                | Concrete implementation                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Explanation                                                                                                                                                           |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Event contract              | [`DomainEvent`](../apps/api/src/domain/shared/events/domain-event.ts#L8); [`TurnPassed`](../apps/api/src/domain/shared/events/match-events.ts#L5), [`MatchCompleted`](../apps/api/src/domain/shared/events/match-events.ts#L16), [`MatchExpired`](../apps/api/src/domain/shared/events/match-events.ts#L27), union [`MatchEvent`](../apps/api/src/domain/shared/events/match-events.ts#L39); [`RewardCompleted`](../apps/api/src/domain/shared/events/gamification-events.ts#L5-L13) of Gamification | `eventId`, `type`, `version`, `occurredAt` plus event data. Kept outside the Match context, so subscribers do not depend on it.                                       |
-| Publisher (aggregate)       | [`Match.recordEvent`](../apps/api/src/domain/match/match.ts#L354-L357), called in [`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L246), [`completeRound`](../apps/api/src/domain/match/match.ts#L308) and [`passTurn`](../apps/api/src/domain/match/match.ts#L331)                                                                                                                                                                                                                        | The match decides _what_ happened; it gives each event its `eventId`.                                                                                                 |
-| Collected events            | [`_events`](../apps/api/src/domain/match/match.ts#L27), [`pullEvents`](../apps/api/src/domain/match/match.ts#L302)                                                                                                                                                                                                                                                                                                                                                                                   | Not persisted. `pullEvents` empties the list, so each event is dispatched only once.                                                                                  |
+| Publisher (aggregate)       | [`Match.recordEvent`](../apps/api/src/domain/match/match.ts#L340-L343), called in [`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L242), [`completeRound`](../apps/api/src/domain/match/match.ts#L294) and [`passTurn`](../apps/api/src/domain/match/match.ts#L317)                                                                                                                                                                                                                        | The match decides _what_ happened; it gives each event its `eventId`.                                                                                                 |
+| Collected events            | [`_events`](../apps/api/src/domain/match/match.ts#L26), [`pullEvents`](../apps/api/src/domain/match/match.ts#L288-L292)                                                                                                                                                                                                                                                                                                                                                                              | Not persisted. `pullEvents` empties the list, so each event is dispatched only once.                                                                                  |
 | Dispatcher interface (port) | [`EventDispatcher`](../apps/api/src/application/event-dispatcher.ts#L3-L5)                                                                                                                                                                                                                                                                                                                                                                                                                           | In the application layer, so the domain has no dependency on it.                                                                                                      |
 | Dispatch point              | [`AnswerQuestion`](../apps/api/src/application/answer-question.ts#L33-L35), [`ExpireOverdueMatches`](../apps/api/src/application/expire-overdue-matches.ts#L28-L29)                                                                                                                                                                                                                                                                                                                                  | After `save`, inside the transaction.                                                                                                                                 |
 | Dispatcher                  | [`InProcessEventDispatcher`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L6): [`subscribe`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L9), [`dispatch`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L18)                                                                                                                                                                                                                | Handlers per event type, called one after another in subscription order.                                                                                              |
@@ -657,7 +657,7 @@ This is _Duplicated Code_ (Fowler, _Refactoring_, ch. 3): the same knowledge wri
 the rule becomes an object of its own with `isSatisfiedBy(candidate)`. It can be used to check one
 object and to select objects from a repository. The rule is now written only in `OverdueMatch`.
 The match checks itself with it, the in-memory repository filters with it, and the database
-repository turns its criteria (`status`, `now`) into the query. The repository method takes the
+repository turns its criteria (`state`, `now`) into the query. The repository method takes the
 specification instead of a date, so the rule a caller selects by is visible in its signature.
 There is only one specification so far, so there is no general `Specification<T>` interface yet.
 It can be added when the next rule (see "Remaining" below) becomes a specification.
@@ -666,13 +666,13 @@ It can be added when the next rule (see "Remaining" below) becomes a specificati
 
 | Pattern role                | Concrete implementation                                                                                                                      | Explanation                                                                                                                                                                                                        |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Specification               | [`OverdueMatch`](../apps/api/src/domain/match/overdue-match.ts#L10-L24)                                                                      | A value object holding the moment (`now`) and the required `status`.                                                                                                                                               |
-| `isSatisfiedBy`             | [`OverdueMatch.isSatisfiedBy`](../apps/api/src/domain/match/overdue-match.ts#L17-L23)                                                        | The only place the rule is written.                                                                                                                                                                                |
-| Candidate                   | [`Match`](../apps/api/src/domain/match/match.ts#L26) via its getters `status` and `turnDeadline`                                             |                                                                                                                                                                                                                    |
-| Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L127-L129)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L366)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L246)). |
+| Specification               | [`OverdueMatch`](../apps/api/src/domain/match/overdue-match.ts#L11-L25)                                                                      | A value object holding the moment (`now`) and the required state (`StartedState`).                                                                                                                                 |
+| `isSatisfiedBy`             | [`OverdueMatch.isSatisfiedBy`](../apps/api/src/domain/match/overdue-match.ts#L18-L24)                                                        | The only place the rule is written.                                                                                                                                                                                |
+| Candidate                   | [`Match`](../apps/api/src/domain/match/match.ts#L25) via its getters `status` and `turnDeadline`                                             |                                                                                                                                                                                                                    |
+| Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L126-L128)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L360)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L243)). |
 | Selection from a repository | [`MatchRepository.findIdsSatisfying`](../apps/api/src/domain/match/repositories.ts#L11)                                                      | Takes the specification instead of a date.                                                                                                                                                                         |
-| Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L108-L110)                                  | Uses `isSatisfiedBy` directly.                                                                                                                                                                                     |
-| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Builds `status = 'STARTED' AND turn_deadline <= now` from the specification's fields. A `NULL` deadline never matches `<=`, which covers the null check.                                                           |
+| Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L117-L119)                                  | Uses `isSatisfiedBy` directly.                                                                                                                                                                                     |
+| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Builds `status = 'STARTED' AND turn_deadline <= now` from the specification's fields; `MatchStateType` (5.6) turns the state into its name. A `NULL` deadline never matches `<=`, which covers the null check.     |
 | Client                      | [`ExpireOverdueMatches`](../apps/api/src/application/expire-overdue-matches.ts#L15)                                                          | `findIdsSatisfying(new OverdueMatch(this.now()))`                                                                                                                                                                  |
 
 **Illustration:**
@@ -681,7 +681,7 @@ It can be added when the next rule (see "Remaining" below) becomes a specificati
 classDiagram
   direction LR
   class OverdueMatch {
-    +status = "STARTED"
+    +state = StartedState
     +now: Date
     +isSatisfiedBy(match: Match) bool
   }
@@ -699,7 +699,7 @@ classDiagram
   MatchRepository ..> OverdueMatch
   MikroOrmMatchRepository ..|> MatchRepository
   InMemoryMatchRepository ..|> MatchRepository
-  MikroOrmMatchRepository ..> OverdueMatch : status, now → SQL
+  MikroOrmMatchRepository ..> OverdueMatch : state, now → SQL
   InMemoryMatchRepository ..> OverdueMatch : isSatisfiedBy
   ExpireOverdueMatches --> MatchRepository
   ExpireOverdueMatches ..> OverdueMatch : creates
@@ -747,7 +747,7 @@ over an object but a name, `ScoringMode`.
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Strategy            | [`ScoringStrategy`](../apps/api/src/domain/gamification/scoring-strategy.ts#L16-L18)                                                                                                                                                                                                                                              | `pointsFor(match, playerId)`                                                                                                                                      |
 | Concrete strategies | [`RankedScoring`](../apps/api/src/domain/gamification/scoring-strategy.ts#L21-L25), [`FriendlyScoring`](../apps/api/src/domain/gamification/scoring-strategy.ts#L28-L32)                                                                                                                                                          | Ranked adds the win bonus, friendly does not; both use the points per answer ([`answerPoints`](../apps/api/src/domain/gamification/scoring-strategy.ts#L40-L42)). |
-| Context             | [`FinishedMatch`](../apps/api/src/domain/gamification/finished-match.ts#L8): field [`scoring`](../apps/api/src/domain/gamification/finished-match.ts#L14), [`from(event, scoring?)`](../apps/api/src/domain/gamification/finished-match.ts#L23-L38), [`pointsFor`](../apps/api/src/domain/gamification/finished-match.ts#L48-L50) | Created with a strategy, holds it and delegates to it. Knows only the interface.                                                                                  |
+| Context             | [`FinishedMatch`](../apps/api/src/domain/gamification/finished-match.ts#L9): field [`scoring`](../apps/api/src/domain/gamification/finished-match.ts#L15), [`from(event, scoring?)`](../apps/api/src/domain/gamification/finished-match.ts#L23-L39), [`pointsFor`](../apps/api/src/domain/gamification/finished-match.ts#L58-L60) | Created with a strategy, holds it and delegates to it. Knows only the interface.                                                                                  |
 
 **Illustration:**
 
@@ -785,7 +785,7 @@ classDiagram
 _Alternatives:_ a conditional on the game mode in Gamification (shorter now, but Gamification would
 decide for every kind of match, and a tournament could not choose).
 
-### 5.5. Badge conditions as objects, nested like a tree — Specification and Composite
+### 5.5 Badge conditions as objects, nested like a tree — Specification and Composite
 
 #### Problem in context
 
@@ -890,6 +890,129 @@ classDiagram
 _Alternatives:_ a `switch` over a badge kind in `Badge` (shorter for four badges, but every new
 goal edits it and nothing can be combined), and one column per rule (no nesting).
 
+### 5.6 State Pattern for MatchStates
+
+#### Problem in context
+
+A match goes through four statuses: `UPCOMING to STARTED to COMPLETED or EXPIRED`. What a player may
+do, and how the result is decided, depends on the status:
+
+- Only an upcoming match can be started.
+- Choosing a category, showing a question and answering are only allowed while the match runs.
+- Only a running match can be completed or expire.
+- A completed match is won by the higher score. An expired one is won by the player who did _not_ miss the
+  deadline, whatever the scores.
+
+Before, `Match` made these decisions with conditionals on its status string, spread over several
+methods (_Switch Statements_). Section 6.2 lists where they were, their consequences, and the
+refactoring that led to this pattern.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** [_State_](https://refactoring.guru/design-patterns/state) (GoF): `Match` holds a state object, one class per status, and
+delegates every status-dependent decision to it. Each state defines its own transitions (here the state
+returns the successor), so an illegal transition throws. Actions forbid
+by default (e.g. `complete` or `expire`), so a state overrides only what it allows. The queries `isOver` and `winner` are
+abstract, so every state must answer them. The database keeps the plain `status` column and converts it to/from the state object.
+
+**Mapping to the implementation.**
+
+| Pattern role    | Concrete implementation                                                                                                                                                                                                                                                                          | Explanation                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Context         | [`Match._state`](../apps/api/src/domain/match/match.ts#L28)                                                                                                                                                                                                                                      | Its behaviour depends on the status and delegates it to the state. |
+| State           | [`MatchState`](../apps/api/src/domain/match/match-state.ts#L14-L43)                                                                                                                                                                                                                              | Declares the status-dependent operations.                          |
+| Concrete States | [`UpcomingState`](../apps/api/src/domain/match/match-state.ts#L45-L59), [`StartedState`](../apps/api/src/domain/match/match-state.ts#L61-L87), [`CompletedState`](../apps/api/src/domain/match/match-state.ts#L89-L104), [`ExpiredState`](../apps/api/src/domain/match/match-state.ts#L106-L117) | Each class implements a status.                                    |
+| Transition      | [`start`](../apps/api/src/domain/match/match-state.ts#L56-L58), [`complete`](../apps/api/src/domain/match/match-state.ts#L80-L82), [`expire`](../apps/api/src/domain/match/match-state.ts#L84-L86)                                                                                               | The state returns its successor.                                   |
+
+**Illustration:**
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> UPCOMING : Match.create
+  UPCOMING --> STARTED : start()
+  STARTED --> COMPLETED : complete()
+  STARTED --> EXPIRED : expire()
+  COMPLETED --> [*]
+  EXPIRED --> [*]
+```
+
+```mermaid
+classDiagram
+  direction TB
+  class Match {
+    -_state: MatchState
+  }
+  class MatchState {
+    <<abstract>>
+    +isOver() bool*
+    +winner(match) string*
+    +start() MatchState
+    +currentRound(rounds) Round
+    +playableRound(rounds) Round
+    +complete() MatchState
+    +expire() MatchState
+  }
+  class UpcomingState {
+    +isOver() bool
+    +winner(match) string
+    +start() MatchState
+  }
+  class StartedState {
+    +isOver() bool
+    +winner(match) string
+    +currentRound(rounds) Round
+    +playableRound(rounds) Round
+    +complete() MatchState
+    +expire() MatchState
+  }
+  class CompletedState {
+    +isOver() bool
+    +winner(match) string
+  }
+  class ExpiredState {
+    +isOver() bool
+    +winner(match) string
+  }
+  Match --> MatchState
+  MatchState <|-- UpcomingState
+  MatchState <|-- StartedState
+  MatchState <|-- CompletedState
+  MatchState <|-- ExpiredState
+```
+
+#### Consequences and alternatives
+
+- **+** The rules of one status are in one class. The rule "An expired match is won by the player who did
+  not miss the deadline" is only in
+  [`ExpiredState.winner`](../apps/api/src/domain/match/match-state.ts#L113-L116), and the score
+  comparison only in [`CompletedState.winner`](../apps/api/src/domain/match/match-state.ts#L97-L103). This leads to clear separation of concerns as the ExpiredState is the only one that handles the winner calculation.
+- **+** `Match` has no status guards any more. Every move (choose a category, show a question,
+  answer) goes through [`requireCurrentRound`](../apps/api/src/domain/match/match.ts#L365-L367), so
+  a move on an upcoming or finished match is rejected in one place. `start()` on a running match or
+  `complete()` on an expired one throws a `CONFLICT` from the base class, because they do not have this methods overridden.
+- **+** A new status such as `FORFEITED` (from 6.2) is a `ForfeitedState` with `isOver` and
+  `winner`, a `forfeit()` in `StartedState`, and an entry in
+  [`STATE_BY_STATUS`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L12-L17).
+  The compiler reports a missing query or map entry. A forgotten action
+  throws instead of silently doing nothing. The existing states do not change.
+- **−** Five classes replace four conditionals. `UpcomingState` and `StartedState` only answer
+  `false`/`null` to the queries. The pattern pays off with the next status, not yet now.
+- **−** The transitions are spread over the state classes. The state diagram above is the only
+  place where they can be seen together.
+- **−** The persistence needs a custom type
+  ([`MatchStateType`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L19-L37))
+  to convert the column to a state and back, and `OverdueMatch` now holds a `StartedState` instead of
+  the string `"STARTED"`. This introduces more complexity in saving the states. An unknown value in the column only fails when the match is loaded.
+
+_Alternatives:_
+
+- Keep the `if`s on the status string: the least code, but the smell stays, and a new state e.g. `FORFEITED` would
+  have to be added to `start`, `isOver`, `activeRound` and `winner` by hand. If a place is missed this would cause most likely a bug.
+- An exhaustive `switch` on the `MatchStatus` union with a `never` check in each method: the
+  compiler then reports a forgotten case as well, without new classes. The rules stay sorted by
+  method instead of by status, so the rules of one status are still spread over `Match`. Also this would not fix the code smell `Switch Statements`.
+
 ## 6. Existing code smells and possible refactorings
 
 ### 6.1 Duplicated Code — selection rules in the repository adapters
@@ -899,9 +1022,9 @@ each repository adapter instead of once in the domain (_Duplicated Code_).
 
 | Rule                                                                       | Written in                                                                                                                                                                                                                                                                                                                                              |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lobby "open for a player": searching, same mode, player not in it yet      | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L28), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts#L71-L77), guards of [`Lobby.join`](../apps/api/src/domain/matchmaking/lobby.ts#L58-L64)                              |
-| Lobby "the player is searching": searching, player in it                   | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L30-L35), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts#L79-L85)                                                                                                     |
-| Question "fits the round": category, difficulty, not used yet in the match | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts#L43-L54); [`Match.chooseCategory`](../apps/api/src/domain/match/match.ts#L169-L182) checks only "not used yet" |
+| Lobby "open for a player": searching, same mode, player not in it yet      | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L28), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts#L80-L86), guards of [`Lobby.join`](../apps/api/src/domain/matchmaking/lobby.ts#L58-L64)                              |
+| Lobby "the player is searching": searching, player in it                   | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L30-L35), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts#L88-L94)                                                                                                     |
+| Question "fits the round": category, difficulty, not used yet in the match | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts#L52-L63); [`Match.chooseCategory`](../apps/api/src/domain/match/match.ts#L165-L178) checks only "not used yet" |
 
 **Design consequences.**
 
@@ -918,6 +1041,41 @@ translates it into the query. With three specifications, a common `Specification
 becomes worthwhile.
 
 **Implementation status: open.**
+
+### 6.2 Switch Statements — status checks in `Match`
+
+**Location and evidence.** `Match` stored its status as a string (`_status`) and decided what is
+allowed with `if` conditions on it, spread over several methods. This is the smell
+[_Switch Statements_](https://refactoring.guru/smells/switch-statements): the same case
+distinction on a type code, here as a sequence of `if`s instead of a `switch`. Before the refactoring
+(commit `92a9878`), it was checked in [`start`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L141-L149), [`isOver`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L117-L119),
+[`activeRound`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L355-L358) (used by every move) and [`winner`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L287-L298), and assigned in
+[`completeRound`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L314) and [`expireIfOverdue`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L243).
+
+**Design consequences.**
+
+- A new status, such as `FORFEITED`, would have
+  to be added to every one of these conditions. The compiler does not point out a forgotten one.
+- The rules of one status, such as "how an expired match is won", were mixed with those of the
+  other statuses in one method.
+
+**Possible refactoring.** The smell page recommends
+[_Replace Type Code with State/Strategy_](https://refactoring.guru/replace-type-code-with-state-strategy)
+when the conditions depend on a type code, followed by
+[_Replace Conditional with Polymorphism_](https://refactoring.guru/replace-conditional-with-polymorphism).
+We use the [State](https://refactoring.guru/design-patterns/state) variant because the status governs the behaviour of the whole match and changes at
+runtime.
+
+Two deviations from the refactoring.guru mechanics, both covered by GoF's notes on State:
+
+- **No static factory on the state class.** The states create their successors (GoF: the state
+  subclasses define the transitions), so value → state is only needed when loading. It lives in
+  the persistence (`MatchStateType`).
+- **Not every method is abstract.** Actions keep a default that throws (as in GoF's `TCPState`), so
+  a state overrides only what it allows. The queries `isOver` and `winner` are abstract, because a
+  default for them would be silently wrong for a new status.
+
+**Implementation status: implemented.** The result is the State pattern instance in 5.6.
 
 ## Deliverables Iteration 1
 
