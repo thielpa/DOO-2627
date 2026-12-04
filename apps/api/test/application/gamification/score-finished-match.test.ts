@@ -82,6 +82,56 @@ describe("ScoreFinishedMatch", () => {
     ]);
   });
 
+  it("evaluates reward applicability at match finish time while keeping handler time for scores", async () => {
+    const finishedAt = new Date("2026-01-02T00:00:00.000Z");
+    let rewardEvaluationTime: Date | undefined;
+    const scores = new InMemoryScoreRepository();
+    const progresses = new InMemoryRewardProgressRepository();
+    const handler = new ScoreFinishedMatch(
+      scores,
+      progresses,
+      [{
+        activeRewards: async (time) => {
+          rewardEvaluationTime = time;
+          return [];
+        },
+      }],
+      new InProcessEventDispatcher<GamificationEvent>(),
+      () => now,
+    );
+
+    await handler.handle(matchCompleted("m1", { occurredAt: finishedAt }));
+
+    expect(rewardEvaluationTime).toBe(finishedAt);
+    expect(scores.scores.every((score) => score.calculatedAt === now)).toBe(true);
+  });
+
+  it("loads reward instances separately for each match participant", async () => {
+    const seenPlayerIds: string[] = [];
+    const scores = new InMemoryScoreRepository();
+    const progresses = new InMemoryRewardProgressRepository();
+    const handler = new ScoreFinishedMatch(
+      scores,
+      progresses,
+      [{
+        activeRewards: async (_time, playerId) => {
+          if (playerId) seenPlayerIds.push(playerId);
+          return playerId === "alice" ? [winMatches(1, "alice-only-quest")] : [];
+        },
+      }],
+      new InProcessEventDispatcher<GamificationEvent>(),
+      () => now,
+    );
+
+    await handler.handle(matchCompleted("m1"));
+
+    expect(seenPlayerIds).toEqual(["alice", "bob"]);
+    expect((await progresses.forPlayer("alice")).map((progress) => progress.rewardId)).toContain(
+      "alice-only-quest",
+    );
+    expect(await progresses.forPlayer("bob")).toEqual([]);
+  });
+
   it("scores a friendly match without the win bonus", async () => {
     const { scores, handler } = setUp();
 
@@ -162,7 +212,9 @@ describe("ScoreFinishedMatch", () => {
     expect(raised).toEqual([]);
     await handler.handle(matchCompleted("m3"));
 
-    expect(raised.map((e) => e.matchId)).toEqual(["m3"]);
+    expect(
+      raised.filter((event) => event.type === "RewardCompleted").map((event) => event.matchId),
+    ).toEqual(["m3"]);
   });
 
   it("locks both players in a fixed order before reading their progress", async () => {

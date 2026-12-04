@@ -12,4 +12,14 @@ export interface RewardCompleted extends DomainEvent {
   readonly matchId: string;
 }
 
-export type GamificationEvent = RewardCompleted;
+export interface RewardClaimed extends DomainEvent {
+  readonly type: "RewardClaimed";
+  readonly version: 1;
+  readonly rewardId: string;
+  readonly rewardType: RewardType;
+  readonly rewardName: string;
+  readonly playerId: string;
+  readonly pointsAwarded: number;
+}
+
+export type GamificationEvent = RewardCompleted | RewardClaimed;

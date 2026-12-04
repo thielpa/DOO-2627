@@ -19,7 +19,7 @@ const useCases = createUseCases(mikroOrmRepositories(orm.em), new BunPasswordHas
   turnTimeoutMs,
 });
 
-// Handlers of other contexts (notifications, gamification) subscribe here.
+// Handlers of other contexts (gamification) subscribe here.
 for (const type of ["TurnPassed", "MatchCompleted", "MatchExpired"] as const) {
   events.subscribe(type, (event) => console.info(`[event] ${type} match=${event.matchId}`));
 }
@@ -28,7 +28,6 @@ for (const type of ["TurnPassed", "MatchCompleted", "MatchExpired"] as const) {
 const { gamificationEventHandlers } = useCases;
 events.subscribe("MatchCompleted", gamificationEventHandlers.MatchCompleted);
 events.subscribe("MatchExpired", gamificationEventHandlers.MatchExpired);
-
 const aroundRequest = withRequestContext(orm);
 const app = createApp({ useCases, aroundRequest, orm });
 const stopExpiryJob = startExpiryJob({

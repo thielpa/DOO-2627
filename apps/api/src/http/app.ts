@@ -9,6 +9,8 @@ import type { SessionAuthEnv } from "./player-id";
 import { authRoutes } from "./routes/auth";
 import { myBadgesRoutes } from "./routes/badges";
 import { categoryRoutes } from "./routes/categories";
+import { myDailyQuestRoutes } from "./routes/daily-quest";
+import { questRoutes } from "./routes/quests";
 import { friendChallengeRoutes } from "./routes/friend-challenges";
 import { healthRoutes } from "./routes/health";
 import { leaderboardRoutes } from "./routes/leaderboard";
@@ -63,6 +65,8 @@ export function createApp({ useCases, aroundRequest, orm }: AppDependencies) {
       // Gamification: match points are served under /api/matches/:id/points.
       .route("/api/leaderboard", leaderboardRoutes(useCases))
       .route("/api/me/badges", myBadgesRoutes(useCases))
+      .route("/api/me/daily-quest", myDailyQuestRoutes(useCases))
+      .route("/api/quests", questRoutes(useCases))
   );
 }
 

@@ -1,6 +1,7 @@
 import {
   type BadgeRepository,
   type CategoryRepository,
+  type DailyQuestRepository,
   DEFAULT_TURN_TIMEOUT_MS,
   type FriendChallengeRepository,
   type LobbyRepository,
@@ -20,6 +21,10 @@ import { CreateSession } from "./create-session";
 import { DeclineFriendChallenge } from "./decline-friend-challenge";
 import type { EventDispatcher } from "./event-dispatcher";
 import { ExpireOverdueMatches } from "./expire-overdue-matches";
+import { EnsureDailyQuests } from "./gamification/daily-quest/ensure-daily-quests";
+import { DailyQuestRewardSource } from "./gamification/daily-quest/daily-quest-reward-source";
+import { ClaimReward } from "./gamification/daily-quest/claim-reward";
+import { GetMyDailyQuest } from "./gamification/daily-quest/get-my-daily-quest";
 import { createGamificationUseCases, type LeaderboardQuery } from "./gamification";
 import { GetLobby } from "./get-lobby";
 import { GetMatchView } from "./get-match-view";
@@ -53,6 +58,8 @@ export type {
   MatchPoints,
   MyBadges,
 } from "./gamification";
+export type { MyDailyQuest, MyDailyQuestItem } from "./gamification/daily-quest/get-my-daily-quest";
+export type { ClaimRewardResult } from "./gamification/daily-quest/claim-reward";
 export { BadgeRewardSource } from "./gamification/badge/badge-reward-source";
 export type { LobbyView } from "./get-lobby";
 export type { CurrentRoundView, MatchView, RoundView } from "./get-match-view";
@@ -78,6 +85,7 @@ export interface Repositories {
   badges: BadgeRepository;
   leaderboard: LeaderboardQuery;
   rewardProgresses: RewardProgressRepository;
+  dailyQuests: DailyQuestRepository;
   rewardSources: RewardSource[];
   transaction: Transaction;
 }
@@ -102,8 +110,17 @@ export function createUseCases(
     players,
     sessions,
     friendChallenges,
+    dailyQuests,
     transaction,
   } = repositories;
+  const ensureDailyQuests = new EnsureDailyQuests(dailyQuests, transaction);
+  const gamificationRepositories = {
+    ...repositories,
+    rewardSources: [
+      ...repositories.rewardSources,
+      new DailyQuestRewardSource(ensureDailyQuests),
+    ],
+  };
   return {
     authenticatePlayer: new AuthenticatePlayer(players, passwordHasher),
     getPlayerIdentity: new GetPlayerIdentity(players),
@@ -136,7 +153,16 @@ export function createUseCases(
     showQuestion: new ShowQuestion(matches, questions, transaction, now),
     answerQuestion: new AnswerQuestion(matches, questions, transaction, events, now),
     expireOverdueMatches: new ExpireOverdueMatches(matches, transaction, events, now),
-    ...createGamificationUseCases(repositories, events, now),
+    getMyDailyQuest: new GetMyDailyQuest(ensureDailyQuests, repositories.rewardProgresses, now),
+    claimReward: new ClaimReward(
+      dailyQuests,
+      repositories.rewardProgresses,
+      repositories.scores,
+      transaction,
+      events,
+      now,
+    ),
+    ...createGamificationUseCases(gamificationRepositories, events, now),
   };
 }
 

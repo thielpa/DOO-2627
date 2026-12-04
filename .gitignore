@@ -6,3 +6,4 @@ dist/
 coverage/
 
 .github/instructions/codacy.instructions.md
+languageduel-before-migrations.dump

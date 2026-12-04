@@ -6,7 +6,7 @@ export const ScoreSchema = privateStateSchema(Score, {
   properties: {
     id: { type: "uuid", primary: true },
     playerId: { type: "uuid" },
-    matchId: { type: "uuid" },
+    matchId: { type: "uuid", nullable: true },
     points: { type: "integer" },
     reason: { type: "string" },
     calculatedAt: { type: "datetime" },

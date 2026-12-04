@@ -1,0 +1,25 @@
+import { EntitySchema } from "@mikro-orm/core";
+
+export type DailyQuestKind = "PLAY_MATCHES" | "WIN_MATCHES" | "CORRECT_ANSWERS";
+
+/** Persistence row joining one player's daily quest instance to its owner and UTC date. */
+export class DailyQuestRecord {
+  id!: string;
+  playerId!: string;
+  validOn!: Date;
+  questType!: DailyQuestKind;
+}
+
+export const DailyQuestSchema = new EntitySchema<DailyQuestRecord>({
+  class: DailyQuestRecord,
+  tableName: "daily_quest",
+  properties: {
+    id: { type: "uuid", primary: true },
+    playerId: { type: "uuid", fieldName: "player_id" },
+    validOn: { type: "date", fieldName: "valid_on" },
+    questType: { type: "string", fieldName: "quest_type", length: 32 },
+  },
+  uniques: [
+    { name: "daily_quest_player_date_type_unique", properties: ["playerId", "validOn", "questType"] },
+  ],
+});

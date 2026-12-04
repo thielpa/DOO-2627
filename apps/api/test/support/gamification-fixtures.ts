@@ -20,6 +20,7 @@ export function finishedMatch({
   difficulty = "EASY" as Difficulty,
   correctAnswers = { alice: 3, bob: 1 } as Record<string, number>,
   winnerId = "alice" as string | null,
+  finishedAt: finishedAtValue = finishedAt,
   scoring = new RankedScoring() as ScoringStrategy,
 } = {}): FinishedMatch {
   const missedByPlayerId = endReason === "EXPIRED" ? (winnerId === "bob" ? "alice" : "bob") : null;
@@ -32,7 +33,7 @@ export function finishedMatch({
     correctAnswers,
     winnerId,
     missedByPlayerId,
-    finishedAt,
+    finishedAtValue,
   );
 }
 
