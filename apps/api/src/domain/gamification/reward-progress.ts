@@ -1,6 +1,7 @@
 import type { NewEvent, RewardCompleted } from "../shared/events";
 import type { FinishedMatch } from "./finished-match";
 import type { Reward } from "./reward";
+import { addCounts, type RewardCounts } from "./reward-counts";
 
 export type RewardStatus = "IN_PROGRESS" | "COMPLETED";
 
@@ -11,13 +12,15 @@ export class RewardProgress {
     private readonly _id: string,
     private readonly _playerId: string,
     private readonly _rewardId: string,
-    private _progress: number,
+    private _matchesPlayed: number,
+    private _matchesWon: number,
+    private _correctAnswers: number,
     private _status: RewardStatus,
     private _completedAt: Date | null,
   ) {}
 
   static start(id: string, playerId: string, rewardId: string): RewardProgress {
-    return new RewardProgress(id, playerId, rewardId, 0, "IN_PROGRESS", null);
+    return new RewardProgress(id, playerId, rewardId, 0, 0, 0, "IN_PROGRESS", null);
   }
 
   get id(): string {
@@ -32,9 +35,13 @@ export class RewardProgress {
     return this._rewardId;
   }
 
-  /** What the player has achieved towards the reward's target so far. */
-  get progress(): number {
-    return this._progress;
+  /** What the player has achieved towards the reward so far. */
+  get counts(): RewardCounts {
+    return {
+      matchesPlayed: this._matchesPlayed,
+      matchesWon: this._matchesWon,
+      correctAnswers: this._correctAnswers,
+    };
   }
 
   get status(): RewardStatus {
@@ -47,15 +54,17 @@ export class RewardProgress {
 
   /**
    * A completed reward stays completed, so RewardCompleted is raised only once. Returns whether
-   * the progress changed, so unchanged progress need not be saved.
+   * the counts changed, so unchanged progress need not be saved.
    */
   evaluate(reward: Reward, match: FinishedMatch): boolean {
     if (this._status !== "IN_PROGRESS" || !match.countsForRewards(this._playerId)) return false;
-    const added = reward.progressFrom(match, this._playerId);
-    if (added <= 0) return false;
+    if (!reward.appliesTo(match)) return false;
 
-    this._progress += added;
-    if (this._progress >= reward.target) {
+    const counts = addCounts(this.counts, match.countsFor(this._playerId));
+    this._matchesPlayed = counts.matchesPlayed;
+    this._matchesWon = counts.matchesWon;
+    this._correctAnswers = counts.correctAnswers;
+    if (reward.isCompletedBy(counts)) {
       this.complete(reward, match);
     }
     return true;

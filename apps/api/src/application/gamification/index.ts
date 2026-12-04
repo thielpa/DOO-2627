@@ -1,4 +1,5 @@
 import type {
+  BadgeRepository,
   MatchCompleted,
   MatchExpired,
   MatchRepository,
@@ -7,10 +8,15 @@ import type {
   ScoreRepository,
 } from "../../domain";
 import type { EventDispatcher } from "../event-dispatcher";
+import { ListMyBadges } from "./badge/list-my-badges";
+import { GetLeaderboard } from "./get-leaderboard";
 import { GetMatchPoints } from "./get-match-points";
+import type { LeaderboardQuery } from "./leaderboard-query";
 import { ScoreFinishedMatch } from "./score-finished-match";
 
+export type { EarnedBadge, LockedBadge, MyBadges } from "./badge/list-my-badges";
 export type { MatchPoints } from "./get-match-points";
+export type { Leaderboard, LeaderboardEntry, LeaderboardQuery } from "./leaderboard-query";
 
 /**
  * Handlers for the events of the Match context, by event type, to subscribe on the event
@@ -25,12 +31,21 @@ export interface GamificationEventHandlers {
 export interface GamificationRepositories {
   matches: MatchRepository;
   scores: ScoreRepository;
+  badges: BadgeRepository;
+  leaderboard: LeaderboardQuery;
   rewardProgresses: RewardProgressRepository;
   rewardSources: readonly RewardSource[];
 }
 
 export function createGamificationUseCases(
-  { matches, scores, rewardProgresses, rewardSources }: GamificationRepositories,
+  {
+    matches,
+    scores,
+    badges,
+    leaderboard,
+    rewardProgresses,
+    rewardSources,
+  }: GamificationRepositories,
   events: EventDispatcher,
   now: () => Date,
 ) {
@@ -48,5 +63,7 @@ export function createGamificationUseCases(
   return {
     gamificationEventHandlers,
     getMatchPoints: new GetMatchPoints(matches, scores),
+    getLeaderboard: new GetLeaderboard(leaderboard),
+    listMyBadges: new ListMyBadges(badges, rewardProgresses),
   };
 }

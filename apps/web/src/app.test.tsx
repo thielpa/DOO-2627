@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { MatchSummary, MatchView } from "./lib/api";
+import type { MatchSummary, MatchView, MyBadges } from "./lib/api";
 import { createAppRouter } from "./router";
 
 afterEach(() => {
@@ -559,4 +559,86 @@ it("shows the server's reason when a move is rejected", async () => {
 
   expect(await screen.findByText("The turn deadline has passed")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+const badges: MyBadges = {
+  earned: [
+    {
+      id: "b1",
+      name: "First win",
+      logo: "pi pi-trophy",
+      description: "Win 1 match",
+      earnedAt: "2026-11-05T10:00:00.000Z",
+    },
+  ],
+  locked: [
+    {
+      id: "b3",
+      name: "Allrounder",
+      logo: "pi pi-star",
+      description: "Win 5 matches and Answer 50 questions correctly",
+      progress: 0.2,
+    },
+  ],
+};
+
+it("links to the badges and leaderboard pages from the header", async () => {
+  stubApi({});
+  renderAt("/");
+
+  expect(await screen.findByRole("link", { name: "Badges" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Leaderboard" })).toBeTruthy();
+});
+
+it("shows earned badges and locked badges with their progress", async () => {
+  stubApi({ "GET /api/me/badges": () => badges });
+  renderAt("/badges");
+
+  const earned = await screen.findByRole("listitem", { name: "First win, earned" });
+  expect(within(earned).getByText("Win 1 match")).toBeTruthy();
+  const locked = screen.getByRole("listitem", { name: "Allrounder, locked" });
+  expect(within(locked).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("20");
+});
+
+it("shows the leaderboard with my row highlighted", async () => {
+  stubApi({
+    "GET /api/leaderboard": () => ({
+      top: [
+        { rank: 1, playerId: "player-2", username: "bob", points: 120 },
+        { rank: 2, playerId: "player-1", username: "alice", points: 50 },
+      ],
+      me: { rank: 2, points: 50 },
+    }),
+  });
+  renderAt("/leaderboard");
+
+  const table = within(await screen.findByRole("table"));
+  expect(table.getByText("alice").closest("tr")?.getAttribute("aria-current")).toBe("true");
+  expect(table.getByText("bob").closest("tr")?.getAttribute("aria-current")).toBeNull();
+  expect(screen.queryByText(/Your rank/)).toBeNull();
+});
+
+it("shows my rank below the leaderboard when I am outside the top", async () => {
+  stubApi({
+    "GET /api/leaderboard": () => ({
+      top: [{ rank: 1, playerId: "player-2", username: "bob", points: 120 }],
+      me: { rank: 31, points: 5 },
+    }),
+  });
+  renderAt("/leaderboard");
+
+  expect(await screen.findByText(/Your rank/)).toBeTruthy();
+  expect(screen.getByText("31")).toBeTruthy();
+});
+
+it("tells a player without points that they are not ranked", async () => {
+  stubApi({
+    "GET /api/leaderboard": () => ({
+      top: [{ rank: 1, playerId: "player-2", username: "bob", points: 120 }],
+      me: null,
+    }),
+  });
+  renderAt("/leaderboard");
+
+  expect(await screen.findByText(/not ranked/)).toBeTruthy();
 });

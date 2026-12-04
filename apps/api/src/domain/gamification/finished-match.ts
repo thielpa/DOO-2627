@@ -1,5 +1,6 @@
 import type { Difficulty } from "../catalog/difficulty";
 import type { MatchCompleted, MatchExpired } from "../shared/events";
+import type { RewardCounts } from "./reward-counts";
 import type { ScoreReason } from "./score";
 import { SCORING_BY_MODE, type ScoringStrategy } from "./scoring-strategy";
 
@@ -39,6 +40,15 @@ export class FinishedMatch {
 
   correctAnswersOf(playerId: string): number {
     return this.correctAnswers[playerId] ?? 0;
+  }
+
+  /** What this match adds to the counts of a player's rewards. */
+  countsFor(playerId: string): RewardCounts {
+    return {
+      matchesPlayed: 1,
+      matchesWon: this.winnerId === playerId ? 1 : 0,
+      correctAnswers: this.correctAnswersOf(playerId),
+    };
   }
 
   scoredCorrectAnswersOf(playerId: string): number {

@@ -1,4 +1,5 @@
 import {
+  type BadgeRepository,
   type CategoryRepository,
   DEFAULT_TURN_TIMEOUT_MS,
   type FriendChallengeRepository,
@@ -19,7 +20,7 @@ import { CreateSession } from "./create-session";
 import { DeclineFriendChallenge } from "./decline-friend-challenge";
 import type { EventDispatcher } from "./event-dispatcher";
 import { ExpireOverdueMatches } from "./expire-overdue-matches";
-import { createGamificationUseCases } from "./gamification";
+import { createGamificationUseCases, type LeaderboardQuery } from "./gamification";
 import { GetLobby } from "./get-lobby";
 import { GetMatchView } from "./get-match-view";
 import { GetPlayerIdentity } from "./get-player-identity";
@@ -42,7 +43,17 @@ export type { CreatedSession } from "./create-session";
 export { SESSION_LIFETIME_MS } from "./create-session";
 export type { EventDispatcher } from "./event-dispatcher";
 export type { FriendChallengeView } from "./friend-challenge-view";
-export type { GamificationEventHandlers, MatchPoints } from "./gamification";
+export type {
+  EarnedBadge,
+  GamificationEventHandlers,
+  Leaderboard,
+  LeaderboardEntry,
+  LeaderboardQuery,
+  LockedBadge,
+  MatchPoints,
+  MyBadges,
+} from "./gamification";
+export { BadgeRewardSource } from "./gamification/badge/badge-reward-source";
 export type { LobbyView } from "./get-lobby";
 export type { CurrentRoundView, MatchView, RoundView } from "./get-match-view";
 export type { CategoryView } from "./list-categories";
@@ -64,6 +75,8 @@ export interface Repositories {
   sessions: SessionRepository;
   // Gamification
   scores: ScoreRepository;
+  badges: BadgeRepository;
+  leaderboard: LeaderboardQuery;
   rewardProgresses: RewardProgressRepository;
   rewardSources: RewardSource[];
   transaction: Transaction;

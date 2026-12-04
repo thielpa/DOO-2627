@@ -1,6 +1,15 @@
-import { createUseCases, type Repositories, type UseCaseOptions } from "../../src/application";
+import {
+  createUseCases,
+  type Leaderboard,
+  type LeaderboardQuery,
+  type Repositories,
+  type UseCaseOptions,
+} from "../../src/application";
+import { BadgeRewardSource } from "../../src/application/gamification/badge/badge-reward-source";
 import type { PasswordHasher } from "../../src/application/password-hasher";
 import type {
+  Badge,
+  BadgeRepository,
   Category,
   CategoryRepository,
   Difficulty,
@@ -245,26 +254,87 @@ export class InMemoryRewardProgressRepository implements RewardProgressRepositor
   }
 }
 
+export class InMemoryBadgeRepository implements BadgeRepository {
+  constructor(private readonly badges: Badge[] = []) {}
+
+  async all() {
+    return [...this.badges];
+  }
+
+  async save(badge: Badge) {
+    const index = this.badges.findIndex((b) => b.id === badge.id);
+    if (index === -1) this.badges.push(badge);
+    else this.badges[index] = badge;
+  }
+}
+
+/** Same ranking as the SQL query: equal points share a rank, ties are listed by username. */
+export class InMemoryLeaderboardQuery implements LeaderboardQuery {
+  constructor(
+    private readonly scores: InMemoryScoreRepository,
+    private readonly players: PlayerRepository,
+  ) {}
+
+  async read(playerId: string, topSize: number): Promise<Leaderboard> {
+    const totals = new Map<string, number>();
+    for (const score of this.scores.scores) {
+      totals.set(score.playerId, (totals.get(score.playerId) ?? 0) + score.points);
+    }
+    const entries = await Promise.all(
+      [...totals].map(async ([id, points]) => ({
+        playerId: id,
+        username: (await this.players.byId(id))?.username ?? "",
+        points,
+      })),
+    );
+    const ranked = entries
+      .sort(
+        (a, b) =>
+          b.points - a.points || a.username.toLowerCase().localeCompare(b.username.toLowerCase()),
+      )
+      .map((entry) => ({
+        ...entry,
+        rank: 1 + entries.filter((other) => other.points > entry.points).length,
+      }));
+    const mine = ranked.find((entry) => entry.playerId === playerId);
+    return {
+      top: ranked.slice(0, topSize).map(({ rank, playerId, username, points }) => ({
+        rank,
+        playerId,
+        username,
+        points,
+      })),
+      me: mine ? { rank: mine.rank, points: mine.points } : null,
+    };
+  }
+}
+
 /** Use cases on in-memory repositories; `events` records every dispatched event. */
 export function inMemoryUseCases(
   categories: Category[] = [],
   questions: Question[] = [],
   options: UseCaseOptions = {},
   rewardSources: RewardSource[] = [],
+  badges: Badge[] = [],
 ) {
+  const badgeRepository = new InMemoryBadgeRepository(badges);
   const matches = new InMemoryMatchRepository();
   const scores = new InMemoryScoreRepository();
+  const rewardProgresses = new InMemoryRewardProgressRepository();
+  const players = new InMemoryPlayerRepository();
   const repositories: Repositories = {
     categories: new InMemoryCategoryRepository(categories),
     questions: new InMemoryQuestionRepository(questions),
     lobbies: new InMemoryLobbyRepository(),
     matches,
-    players: new InMemoryPlayerRepository(),
+    players,
     sessions: new InMemorySessionRepository(),
     friendChallenges: new InMemoryFriendChallengeRepository(),
     scores,
-    rewardProgresses: new InMemoryRewardProgressRepository(),
-    rewardSources,
+    badges: badgeRepository,
+    leaderboard: new InMemoryLeaderboardQuery(scores, players),
+    rewardProgresses,
+    rewardSources: [...rewardSources, new BadgeRewardSource(badgeRepository)],
     transaction: { run: (work) => work() },
   };
   const passwordHasher: PasswordHasher = {
@@ -283,5 +353,5 @@ export function inMemoryUseCases(
   // As in main.ts.
   dispatcher.subscribe("MatchCompleted", useCases.gamificationEventHandlers.MatchCompleted);
   dispatcher.subscribe("MatchExpired", useCases.gamificationEventHandlers.MatchExpired);
-  return { useCases, matches, scores, events };
+  return { useCases, matches, scores, rewardProgresses, events };
 }

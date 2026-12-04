@@ -4,6 +4,7 @@ import {
   FinishedMatch,
   RankedScoring,
   type Reward,
+  type RewardCounts,
   type ScoringStrategy,
 } from "../../src/domain";
 
@@ -42,19 +43,23 @@ export class FakeReward implements Reward {
 
   constructor(
     readonly id: string,
-    readonly target: number,
-    private readonly worth: (match: FinishedMatch, playerId: string) => number,
+    private readonly completedBy: (counts: RewardCounts) => boolean,
+    private readonly applies: (match: FinishedMatch) => boolean = () => true,
   ) {}
 
-  progressFrom(match: FinishedMatch, playerId: string): number {
-    return this.worth(match, playerId);
+  appliesTo(match: FinishedMatch): boolean {
+    return this.applies(match);
+  }
+
+  isCompletedBy(counts: RewardCounts): boolean {
+    return this.completedBy(counts);
   }
 }
 
-/** One step per win. */
+/** Completed by `target` wins. */
 export const winMatches = (target: number, id = "fake-reward") =>
-  new FakeReward(id, target, (match, playerId) => (match.winnerId === playerId ? 1 : 0));
+  new FakeReward(id, (counts) => counts.matchesWon >= target);
 
-/** One step per match. */
+/** Completed by `target` matches played. */
 export const playMatches = (target: number, id = "fake-reward") =>
-  new FakeReward(id, target, () => 1);
+  new FakeReward(id, (counts) => counts.matchesPlayed >= target);

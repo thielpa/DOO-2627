@@ -1,6 +1,8 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import type { Repositories } from "../../../application";
+import { BadgeRewardSource, type Repositories } from "../../../application";
 import { MikroOrmTransaction } from "../mikro-orm-transaction";
+import { MikroOrmBadgeRepository } from "./gamification/mikro-orm-badge.repository";
+import { MikroOrmLeaderboardQuery } from "./gamification/mikro-orm-leaderboard.query";
 import { MikroOrmRewardProgressRepository } from "./gamification/mikro-orm-reward-progress.repository";
 import { MikroOrmScoreRepository } from "./gamification/mikro-orm-score.repository";
 import { MikroOrmCategoryRepository } from "./mikro-orm-category.repository";
@@ -12,6 +14,7 @@ import { MikroOrmQuestionRepository } from "./mikro-orm-question.repository";
 import { MikroOrmSessionRepository } from "./mikro-orm-session.repository";
 
 export function mikroOrmRepositories(em: EntityManager): Repositories {
+  const badges = new MikroOrmBadgeRepository(em);
   return {
     categories: new MikroOrmCategoryRepository(em),
     questions: new MikroOrmQuestionRepository(em),
@@ -23,8 +26,10 @@ export function mikroOrmRepositories(em: EntityManager): Repositories {
     // Gamification
     scores: new MikroOrmScoreRepository(em),
     rewardProgresses: new MikroOrmRewardProgressRepository(em),
-    // TODO: Register a RewardSource per kind of reward here (e.g. badges, daily quests).
-    rewardSources: [],
+    badges,
+    leaderboard: new MikroOrmLeaderboardQuery(em),
+    // Register a RewardSource per kind of reward here (badges; later e.g. daily quests).
+    rewardSources: [new BadgeRewardSource(badges)],
     transaction: new MikroOrmTransaction(em),
   };
 }
