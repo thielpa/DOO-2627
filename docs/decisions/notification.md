@@ -32,13 +32,13 @@ change was one module of handlers, which shows that the isolation of D6 works.
 | C. **Handler saves Notification + `PENDING` Deliveries; the relay sends every channel** | One path for all channels; a new channel needs only a new sender       |
 
 **Choice: C.** The handlers run inside the transaction of the use case that dispatched the event
-(the dispatcher is called after `save`, see 5.2), so the match change and its notifications are
+(the dispatcher is called after `save`), so the match change and its notifications are
 saved together or not at all. `InAppSender` only succeeds and marks the delivery `SENT`. Read is a
 separate state (`readAt`): a notification can be sent and unread.
 
 **Rationale.** The table of `Delivery` rows with status `PENDING` is the Message outbox, the job is
 the Message relay (Outbox). A handler that only writes rows is fast and cannot fail because of an
-external system, which was the restriction found in 5.2.
+external system. This matters because a failing handler fails the whole move.
 
 ## D3. What the Notification stores
 
