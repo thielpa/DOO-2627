@@ -127,7 +127,7 @@ than `limit` arrives over successive polls with no gap. `POST /api/notifications
 **Rationale.** Sorting by `createdAt` would be wrong: an item is visible only after the relay sent
 it, so one created earlier but sent later would land behind the client cursor and never be
 returned. With `sentAt` the stream only grows at its end, as a cursor needs. ETag was built first
-and then removed (see 5.9): with the cursor an idle poll is already tiny, and the ETag doubled the
+and then removed (see 5.8): with the cursor an idle poll is already tiny, and the ETag doubled the
 client logic.
 
 ## D8. Client polling policy
