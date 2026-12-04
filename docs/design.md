@@ -426,212 +426,7 @@ the client.
 
 ## 5. Existing design pattern instances
 
-### 5.1 Storing aggregates without depending on the ORM — Repository implemented as an Adapter
-
-#### Problem in context
-
-The use cases have to load, find, lock and save the aggregates of three bounded contexts:
-`Category` and `Question` (catalog), `Lobby` (matchmaking) and `Match` (match). Each aggregate also has its own queries, and each query has to be named in domain terms, for example "the oldest open lobby", "random questions that fit the round" and "matches whose turn deadline has passed". Finally, the
-use cases have to be testable without a database.
-
-#### The pattern: selection and implementation
-
-**Pattern and rationale.** _Repository_ (Evans, DDD ch. 6): an object that looks like a collection of aggregates and hides how they are stored. Its interface is part of the domain. The implementation is an _Adapter_ (GoF, object adapter): it makes the MikroORM
-`EntityManager` (the adaptee) fit the interface the domain expects (the target). We chose it because the domain then names the operations it needs, and only the adapter knows how they are
-done in the database. A second adapter keeps the aggregates in memory for the tests.
-
-**Mapping to the implementation.**
-
-| Pattern role                  | Concrete implementation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Explanation                                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Target (Repository interface) | [`CategoryRepository`](../apps/api/src/domain/catalog/repositories.ts#L19), [`QuestionRepository`](../apps/api/src/domain/catalog/repositories.ts#L5), [`LobbyRepository`](../apps/api/src/domain/matchmaking/repositories.ts#L5), [`MatchRepository`](../apps/api/src/domain/match/repositories.ts#L4)                                                                                                                                                                                                | One interface per aggregate, in the aggregate's bounded context. Category and Question are read-only, so they have no `save`. |
-| Adapter                       | [`MikroOrmCategoryRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-category.repository.ts#L4), [`MikroOrmQuestionRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L4), [`MikroOrmLobbyRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L5), [`MikroOrmMatchRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L5) | Implements the interface by calling the ORM.                                                                                  |
-| Adaptee                       | MikroORM `EntityManager`, passed to each adapter's constructor (e.g. [here](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L6))                                                                                                                                                                                                                                                                                                                                 | Knows SQL, locks and the identity map, but nothing about the domain's terms.                                                  |
-| Second adapter (tests)        | [`InMemoryCategoryRepository`](../apps/api/test/support/in-memory-repositories.ts#L41), [`InMemoryQuestionRepository`](../apps/api/test/support/in-memory-repositories.ts#L49), [`InMemoryLobbyRepository`](../apps/api/test/support/in-memory-repositories.ts#L70), [`InMemoryMatchRepository`](../apps/api/test/support/in-memory-repositories.ts#L101)                                                                                                                                              | The same interfaces, implemented with `Map`s and arrays.                                                                      |
-| Client                        | Use cases via the [`Repositories`](../apps/api/src/application/index.ts#L68-L83) bundle                                                                                                                                                                                                                                                                                                                                                                                                                | Only the interfaces are visible to them.                                                                                      |
-| Choosing the adapter          | [`mikroOrmRepositories`](../apps/api/src/infrastructure/persistence/repositories/index.ts#L16-L35), used in [`main.ts`](../apps/api/src/main.ts#L18); tests: [`inMemoryUseCases`](../apps/api/test/support/in-memory-repositories.ts#L313)                                                                                                                                                                                                                                                             | The composition root decides which adapter the use cases get.                                                                 |
-
-How the adapters translate the domain's operations:
-
-| Domain operation                                                                                                                                                                                                        | Translation in the MikroORM adapter                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`LobbyRepository.lockMatchmaking`](../apps/api/src/domain/matchmaking/repositories.ts#L10)                                                                                                                             | Postgres advisory lock [`pg_advisory_xact_lock`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L12-L15), released when the transaction ends                                                  |
-| [`LobbyRepository.findOpenFor`](../apps/api/src/domain/matchmaking/repositories.ts#L16)                                                                                                                                 | [Filtered query, oldest first](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L28)                                                                                                        |
-| [`QuestionRepository.pickRandom`](../apps/api/src/domain/catalog/repositories.ts#L10)                                                                                                                                   | [Query with `ORDER BY random()` and `LIMIT`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22)                                                                                        |
-| [`MatchRepository.byIdForUpdate`](../apps/api/src/domain/match/repositories.ts#L9)                                                                                                                                      | [`SELECT … FOR UPDATE`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L12-L19) with `refresh`, so the locked row's current state is used                                                     |
-| [`MatchRepository.findIdsSatisfying`](../apps/api/src/domain/match/repositories.ts#L11)                                                                                                                                 | [Query built from the `OverdueMatch` specification](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) (see 5.3); returns raw ids, so partly loaded matches stay out of the identity map |
-| `save` ([Lobby](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L37-L39), [Match](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L36-L38)) | `em.persist(x).flush()`                                                                                                                                                                                                              |
-
-**Illustration:** (`X` stands for Category, Question, Lobby or Match)
-
-```mermaid
-classDiagram
-  direction LR
-  class XRepository {
-    <<interface>>
-    domain operations
-  }
-  class MikroOrmXRepository {
-    -em: EntityManager
-  }
-  class InMemoryXRepository {
-    -items: Map
-  }
-  class EntityManager {
-    <<MikroORM>>
-    find() / findOne() / persist() / flush()
-  }
-  class UseCase
-  UseCase --> XRepository : uses
-  MikroOrmXRepository ..|> XRepository
-  InMemoryXRepository ..|> XRepository
-  MikroOrmXRepository --> EntityManager : adapts
-  note for XRepository "domain/<context>/repositories.ts"
-  note for MikroOrmXRepository "infrastructure/persistence/repositories/"
-  note for InMemoryXRepository "test/support/"
-```
-
-#### Consequences and alternatives
-
-- **+** The domain and the use cases do not import MikroORM. Changing the ORM or the database
-  only changes the adapters.
-- **+** All use case tests run on the in-memory adapters, without a database.
-- **−** Each interface has two implementations, which must behave the same. The tests only run the
-  in-memory one, so a wrong query in the MikroORM adapter is not caught by them.
-- **−** Some rules are written in both adapters (see 5.3).
-
-_Alternatives:_ use the `EntityManager` directly in the use cases (less code, but the
-application layer then depends on the ORM and cannot be tested without a database). Also it puts persistence into the domain classes, which conflicts with a
-framework-free domain.
-
-### 5.2 Reacting to match changes without coupling to the Match — Domain Event Pattern
-
-#### Problem in context
-
-When the turn goes to the other player, or a match is completed or expires, other parts of the
-system have to react: notify the player whose turn it is now, update statistics, badges and daily
-quests. These parts belong to other bounded contexts (notifications, gamification). If `Match` or
-the use cases called them directly, the match context would depend on all of them, and each new
-reaction would change the match code. At the same time, their changes have to be saved together
-with the change of the match, or not at all.
-
-#### The pattern: selection and implementation
-
-**Pattern and rationale.** _Domain Event_ (Fowler, Evans): the aggregate records that something important happened, as an immutable
-object with a name in the language of the domain. We use the variant in which the aggregate only
-_collects_ its events and the use case _dispatches_ them after saving. So the domain does not need a dispatcher, and the events are delivered inside
-the same transaction.
-
-**Mapping to the implementation.**
-
-| Pattern role                | Concrete implementation                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Explanation                                                                                                                                                           |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Event contract              | [`DomainEvent`](../apps/api/src/domain/shared/events/domain-event.ts#L8); [`TurnPassed`](../apps/api/src/domain/shared/events/match-events.ts#L5), [`MatchCompleted`](../apps/api/src/domain/shared/events/match-events.ts#L16), [`MatchExpired`](../apps/api/src/domain/shared/events/match-events.ts#L27), union [`MatchEvent`](../apps/api/src/domain/shared/events/match-events.ts#L39); [`RewardCompleted`](../apps/api/src/domain/shared/events/gamification-events.ts#L5-L13) of Gamification | `eventId`, `type`, `version`, `occurredAt` plus event data. Kept outside the Match context, so subscribers do not depend on it.                                       |
-| Publisher (aggregate)       | [`Match.recordEvent`](../apps/api/src/domain/match/match.ts#L340-L343), called in [`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L242), [`completeRound`](../apps/api/src/domain/match/match.ts#L294) and [`passTurn`](../apps/api/src/domain/match/match.ts#L317)                                                                                                                                                                                                                        | The match decides _what_ happened; it gives each event its `eventId`.                                                                                                 |
-| Collected events            | [`_events`](../apps/api/src/domain/match/match.ts#L26), [`pullEvents`](../apps/api/src/domain/match/match.ts#L288-L292)                                                                                                                                                                                                                                                                                                                                                                              | Not persisted. `pullEvents` empties the list, so each event is dispatched only once.                                                                                  |
-| Dispatcher interface (port) | [`EventDispatcher`](../apps/api/src/application/event-dispatcher.ts#L3-L5)                                                                                                                                                                                                                                                                                                                                                                                                                           | In the application layer, so the domain has no dependency on it.                                                                                                      |
-| Dispatch point              | [`AnswerQuestion`](../apps/api/src/application/answer-question.ts#L33-L35), [`ExpireOverdueMatches`](../apps/api/src/application/expire-overdue-matches.ts#L28-L29)                                                                                                                                                                                                                                                                                                                                  | After `save`, inside the transaction.                                                                                                                                 |
-| Dispatcher                  | [`InProcessEventDispatcher`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L6): [`subscribe`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L9), [`dispatch`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L18)                                                                                                                                                                                                                | Handlers per event type, called one after another in subscription order.                                                                                              |
-| Handler                     | [`DomainEventHandler`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L4); subscriptions in [`main.ts`](../apps/api/src/main.ts#L22-L30); [`ScoreFinishedMatch.handle`](../apps/api/src/application/gamification/score-finished-match.ts#L22-L30)                                                                                                                                                                                                                              | A function. Gamification handles `MatchCompleted` and `MatchExpired`: it saves the points (5.4) and dispatches `RewardCompleted` itself. The other handlers only log. |
-
-**Illustration:** structure. Neither `Match` nor the events depend on `EventDispatcher`; only the
-use cases do, and only the infrastructure implements it.
-
-```mermaid
-classDiagram
-  direction TB
-  class DomainEvent {
-    <<interface>>
-    +eventId: string
-    +type: string
-    +version: number
-    +occurredAt: Date
-  }
-  class TurnPassed {
-    <<interface>>
-  }
-  class MatchCompleted {
-    <<interface>>
-  }
-  class MatchExpired {
-    <<interface>>
-  }
-  class Match {
-    -_events: MatchEvent[]
-    -recordEvent(event)
-    +pullEvents() MatchEvent[]
-  }
-  class EventDispatcher {
-    <<interface>>
-    +dispatch(events) void
-  }
-  class InProcessEventDispatcher {
-    +subscribe(type, handler) void
-    +dispatch(events) void
-  }
-  class AnswerQuestion
-  class ExpireOverdueMatches
-  DomainEvent <|-- TurnPassed
-  DomainEvent <|-- MatchCompleted
-  DomainEvent <|-- MatchExpired
-  Match ..> DomainEvent : records
-  InProcessEventDispatcher ..|> EventDispatcher
-  AnswerQuestion --> EventDispatcher
-  ExpireOverdueMatches --> EventDispatcher
-  AnswerQuestion ..> Match : pullEvents
-  ExpireOverdueMatches ..> Match : pullEvents
-```
-
-Behaviour: answering the last question of a turn
-
-```mermaid
-sequenceDiagram
-  participant UC as :AnswerQuestion
-  participant R as :MatchRepository
-  participant M as match:Match
-  participant D as :EventDispatcher
-  participant H as :DomainEventHandler
-  activate UC
-  critical transaction: match and handler changes are committed together
-    UC->>+R: byIdForUpdate(matchId)
-    R-->>-UC: match
-    UC->>+M: answer(playerId, question, optionId, now)
-    M->>M: passTurn(...)
-    M->>M: recordEvent(TurnPassed)
-    M-->>-UC: answer
-    UC->>+R: save(match)
-    deactivate R
-    UC->>+M: pullEvents()
-    M-->>-UC: [TurnPassed]
-    UC->>+D: dispatch([TurnPassed])
-    D->>+H: handle(TurnPassed)
-    deactivate H
-    deactivate D
-  end
-  deactivate UC
-```
-
-#### Consequences and alternatives
-
-- **+** `Match` does not know who reacts to it. A new reaction is a new subscription in the
-  composition root; the match code does not change.
-- **+** The events are a versioned contract ([architecture.md](architecture.md#domain-events)), so other
-  contexts depend on them, not on `Match`.
-- **+** Everything a handler writes is committed together with the match. If a handler throws, the
-  whole change is rolled back.
-- **−** Handlers run synchronously in the request. They must be fast, and a failing handler makes
-  the player's move fail.
-- **−** Every use case that changes a match has to call `dispatch(match.pullEvents())` after
-  `save`. If one forgets it, the events are lost without an error.
-- **−** External systems (e-mail, push) must not be called from a handler, because the
-  transaction can still roll back afterwards.
-
-_Alternatives:_ direct calls from the use cases (simple, but couples the match context to every
-receiver). A static `DomainEvents.raise()` inside the domain makes the domain depend on a global dispatcher. A _Transactional Outbox_
-(Richardson, _Microservices Patterns_) stores the events in the same transaction and delivers
-them afterwards. It is the next step once a handler has to call an external system.
-
-### 5.3 One rule for overdue matches, in the domain and in the database — Specification
+### 5.1 Keeping rules in one place with the Specification pattern
 
 #### Problem in context
 
@@ -653,7 +448,7 @@ This is _Duplicated Code_ (Fowler, _Refactoring_, ch. 3): the same knowledge wri
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** _Specification_ (Evans, Fowler):
+**Pattern and rationale.** [_Specification_](https://martinfowler.com/apsupp/spec.pdfs):
 the rule becomes an object of its own with `isSatisfiedBy(candidate)`. It can be used to check one
 object and to select objects from a repository. The rule is now written only in `OverdueMatch`.
 The match checks itself with it, the in-memory repository filters with it, and the database
@@ -672,7 +467,7 @@ It can be added when the next rule (see "Remaining" below) becomes a specificati
 | Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L126-L128)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L360)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L243)). |
 | Selection from a repository | [`MatchRepository.findIdsSatisfying`](../apps/api/src/domain/match/repositories.ts#L11)                                                      | Takes the specification instead of a date.                                                                                                                                                                         |
 | Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L117-L119)                                  | Uses `isSatisfiedBy` directly.                                                                                                                                                                                     |
-| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Builds `status = 'STARTED' AND turn_deadline <= now` from the specification's fields; `MatchStateType` (5.6) turns the state into its name. A `NULL` deadline never matches `<=`, which covers the null check.     |
+| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Builds `status = 'STARTED' AND turn_deadline <= now` from the specification's fields; `MatchStateType` (5.4) turns the state into its name. A `NULL` deadline never matches `<=`, which covers the null check.     |
 | Client                      | [`ExpireOverdueMatches`](../apps/api/src/application/expire-overdue-matches.ts#L15)                                                          | `findIdsSatisfying(new OverdueMatch(this.now()))`                                                                                                                                                                  |
 
 **Illustration:**
@@ -708,11 +503,11 @@ classDiagram
 #### Consequences and alternatives
 
 - **+** The rule exists once in the domain. Changing it means changing `OverdueMatch` and, if the
-  criteria change, its translation in one adapter.
-- **+** The rule has a name and its own tests, independent of the match flow.
+  criteria change, its translation in one class and not in multiple (often not obvious) places in the app.
+- **+** The rule has a name and its own tests, independent of the match flow. This improves testability (its very easy to test)
 - **−** The translation into SQL still has to match `isSatisfiedBy`. A test against Postgres would
   make this safe.
-- **−** One more class, and the repository interface depends on it.
+- **−** One more class, and the repository interface depends on it. This means more code for the same thing.
 
 _Alternatives:_ documenting the SQL as a prefilter that may find too many but never too few
 (the rule would still exist twice), and a contract test that runs the same cases against the
@@ -720,20 +515,20 @@ Postgres repository and against the domain.
 
 _Remaining:_ three more rules are still written in several places (see 6.1).
 
-### 5.4 Strategy Pattern for changing calculation of scores
+### 5.2 Strategy Pattern for changing calculation of scores
 
 #### Problem in context
 
 When a match is over, Gamification gives each player points: per correct answer plus a win bonus for the winner. That works against a random opponent.
-To prevent misusing the win bonus in set up games against friends, these games only have the correct answer reward. Later also tournaments should be there with both strategies possible to choose by the creator.
-And more rules are planned, e.g. a bonus for fast answers. Written as conditionals on the game mode in Gamification, every new rule and every new kind of match would change the same method, and a tournament could not choose its rule itself.
+To prevent misusing the win bonus in set up games against friends, these games only have the correct answer reward and no win reward. Later also tournaments should be there with both strategies possible to choose by the creator of the tournament.
+Also more rules are planned, e.g. a bonus for fast answers. Written as conditionals on the game mode in Gamification, every new rule and every new kind of match would change the same method, and a tournament could not choose its rule itself.
 
 #### The pattern: selection and implementation
 
 **Pattern and rationale.** [_Strategy_](https://refactoring.guru/design-patterns/strategy) (GoF). Each scoring rule is a class behind the common interface `ScoringStrategy`. The
 **context** is `FinishedMatch`: it is created with one strategy, holds it and delegates
 `pointsFor` to it, passing itself as the argument (GoF: "the context can pass itself as an argument to
-Strategy operations"). The context only knows the interface.
+Strategy operations").
 Unlike a State object, the strategy does not change during the object's life. It is chosen from
 outside, once, when the match is created.
 
@@ -775,7 +570,7 @@ classDiagram
 #### Consequences and alternatives
 
 - **+** The rule is chosen where the knowledge is: by whoever creates the match. A tournament can
-  choose ranked or friendly scoring without any change in Gamification.
+  choose ranked or friendly scoring without any change in Gamification. Friendly matches use the FriendlyScore. And so on.
 - **−** Because the choice crosses a context boundary as a name, a lookup table is still needed to
   restore the object. It lives next to the strategies, in the domain,
   because which object stands behind a mode is a game rule, not a technical choice.
@@ -785,27 +580,27 @@ classDiagram
 _Alternatives:_ a conditional on the game mode in Gamification (shorter now, but Gamification would
 decide for every kind of match, and a tournament could not choose).
 
-### 5.5 Badge conditions as objects, nested like a tree — Specification and Composite
+### 5.3 Badge conditions as objects, nested like a tree — Specification and Composite
 
 #### Problem in context
 
-A badge is earned when a player has reached a goal: "win a match", "answer 20 questions
+A badge is earned when a player has reached a goal: e.g. "win a match", "answer 20 questions
 correctly", "win 5 matches _and_ answer 50 questions correctly", "play 10 matches _or_ answer 30
 questions correctly". New badges should be added without changing the code that evaluates them,
-and the web app must show how far along a player is for every locked badge. A rule written as a
+and the web app must show how far along a player is for every badge in progress. A rule written as a
 `switch` over badge kinds inside `RewardProgress` or `Badge` would change for every new goal, could
 not be combined, and could not be stored as data. The rule also has to be kept in the database,
 because badges are seeded rows, not code.
 
 #### The pattern: selection and implementation
 
-**Pattern and rationale.** Two patterns work together.
+**Pattern and rationale.** Two patterns work together. This is also specified in Martin Fowlers paper at the end as possible combination.
 
 - [_Specification_](https://martinfowler.com/apsupp/spec.pdf) (Evans, Fowler): the rule is an object
   with `isSatisfiedBy(candidate)`. Here the candidate is the player's `RewardCounts` (matches played,
   matches won, correct answers). Besides the yes/no answer, every specification reports its
-  `progress` from 0 to 1, which the "locked" list of the web app shows. This is the general
-  `Specification<T>` that 5.3 left for later; `OverdueMatch` is not changed.
+  `progress` from 0 to 1, which the "locked" (progress) list of the web app shows. This is the general
+  `Specification<T>` that 5.1 left for later; `OverdueMatch` is not changed.
 - [_Composite_](https://refactoring.guru/design-patterns/composite) (GoF): `AllOf` and `AnyOf` hold
   child conditions and are checked like a single one, so clients cannot tell a leaf from a tree and
   trees can nest. `AllOf` is satisfied when every child is and shows the progress of its
@@ -877,20 +672,17 @@ classDiagram
 #### Consequences and alternatives
 
 - **+** A new badge is a new row with a tree of existing conditions; a new kind of goal is one new
-  class and one entry in the map of `BadgeConditionType`.
+  class and one entry in the map of `BadgeConditionType`. THis simplifies the creation of new badges and the developer has everything in one spot (high intuitiveness).
 - **+** The check and the progress come from the same object, so the list of locked badges cannot
   disagree with the moment a badge is earned.
-- **+** Conditions are tested alone, without matches or a database.
-- **−** The stored JSON and the classes must stay in step: renaming a class does not change the
-  stored `kind`, and an unknown `kind` makes loading fail on purpose instead of giving a badge
-  without a rule.
+- **+** Conditions are tested alone, without matches or a database. This leads to better testability.
 - **−** The conditions only see `RewardCounts`. A rule about something else (e.g. a category) needs
   another count or a Reward that uses `appliesTo`.
 
 _Alternatives:_ a `switch` over a badge kind in `Badge` (shorter for four badges, but every new
 goal edits it and nothing can be combined), and one column per rule (no nesting).
 
-### 5.6 State Pattern for MatchStates
+### 5.4 State Pattern for MatchStates
 
 #### Problem in context
 
@@ -1017,7 +809,7 @@ _Alternatives:_
 
 ### 6.1 Duplicated Code — selection rules in the repository adapters
 
-**Location and evidence.** The same smell as in 5.3: a rule for selecting aggregates is written in
+**Location and evidence.** The same smell as in 5.1: a rule for selecting aggregates is written in
 each repository adapter instead of once in the domain (_Duplicated Code_).
 
 | Rule                                                                       | Written in                                                                                                                                                                                                                                                                                                                                              |
@@ -1035,7 +827,7 @@ each repository adapter instead of once in the domain (_Duplicated Code_).
   new lobby.
 
 **Possible refactoring.** _Specification_ (Evans & Fowler, "Specifications"), as `OverdueMatch` in
-5.3: one object per rule (`OpenLobbyFor`, `SearchingLobbyOf`, `QuestionFitsRound`). The domain
+5.1: one object per rule (`OpenLobbyFor`, `SearchingLobbyOf`, `QuestionFitsRound`). The domain
 checks with `isSatisfiedBy`, the in-memory repository filters with it, and the MikroORM repository
 translates it into the query. With three specifications, a common `Specification<T>` interface
 becomes worthwhile.
@@ -1075,7 +867,68 @@ Two deviations from the refactoring.guru mechanics, both covered by GoF's notes 
   a state overrides only what it allows. The queries `isOver` and `winner` are abstract, because a
   default for them would be silently wrong for a new status.
 
-**Implementation status: implemented.** The result is the State pattern instance in 5.6.
+**Implementation status: implemented.** The result is the State pattern instance in 5.4.
+
+### 6.3 Feature Envy — the friend-challenge use cases
+
+**Location and evidence.** The use cases decide on the data of `FriendChallenge` instead of
+asking the challenge to decide:
+
+- [`AcceptFriendChallenge.execute`](../apps/api/src/application/accept-friend-challenge.ts#L30-L35)
+  and [`DeclineFriendChallenge.execute`](../apps/api/src/application/decline-friend-challenge.ts#L17-L22)
+  read `challenge.status` and `challenge.challengedPlayerId` and check themselves whether the
+  player may respond.
+- The rule "only the invited player may respond" is not in `FriendChallenge` at all.
+  [`accept(at)` and `decline(at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L70-L76)
+  do not take a player, so any caller can skip the rule.
+- The rule "only while pending" is written three times: in both use cases and again in
+  [`FriendChallenge.respond`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L90-L92).
+
+This is the smell [_Feature Envy_](https://refactoring.guru/smells/feature-envy): "a method
+accesses the data of another object more than its own data". Here it is not the whole method:
+`execute` mostly coordinates its own collaborators (repositories, clock). Only the guard block
+envies `FriendChallenge`. The three copies of the pending check are the result of it
+([_Duplicate Code_](https://refactoring.guru/smells/duplicate-code)), and a change of the
+responder rule has to be made in both use cases
+([_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery)).
+
+[`InviteFriend.execute`](../apps/api/src/application/invite-friend.ts#L26-L28) has a related
+problem, but it is not Feature Envy, because no challenge exists yet at that point. It repeats the
+check "a player cannot challenge themselves" that
+[`FriendChallenge.create`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L36-L38)
+already makes, with the same message. This is plain Duplicate Code.
+
+**Design consequences.**
+
+- The aggregate does not protect its own invariant. A new caller of `accept` (e.g. an admin
+  action or a real-time handler, see 4.1) can let any player accept a challenge.
+- A change to who may respond (e.g. the challenger may withdraw a pending challenge) has to be
+  made in every use case, and the copies can drift apart.
+- The domain tests of `FriendChallenge` cannot cover the responder rule, because it only exists
+  in the application layer.
+
+**Possible refactoring.** The smell page's rule: "if things change at the same time, you should
+keep them in the same place." Because only part of the method envies the other object, the page
+recommends [_Extract Method_](https://refactoring.guru/extract-method) on that part, followed by
+[_Move Method_](https://refactoring.guru/move-method) into the class whose data it uses:
+
+1. Extract the guard block of the use cases.
+2. Move it into `FriendChallenge.respond`, next to the existing pending check, which replaces the
+   copies. The check order stays the same (pending first, then player), so the error responses
+   do not change. The player check keeps the code `NOT_ALLOWED`.
+3. Change the signatures to `accept(playerId, at)` and `decline(playerId, at)`. The use cases then
+   only load, call and save.
+
+For `InviteFriend` the duplicated check is simply removed, because `FriendChallenge.create`
+already throws the same error.
+
+The use cases still read `challengerPlayerId` and `challengedPlayerId` afterwards, to start the
+match. That is coordination, not a decision about the challenge, so it is not Feature Envy.
+
+The page's "When to Ignore" case does not apply: the behaviour is not kept apart on purpose to
+change it at runtime, as with Strategy or Visitor.
+
+**Implementation status: open.**
 
 ## Deliverables Iteration 1
 
