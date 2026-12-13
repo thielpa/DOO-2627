@@ -136,20 +136,20 @@ The diagram groups the target architecture into four subsystems:
    the target diagram. Login currently uses the local Player and Session model, and no external push
    provider is integrated.
 
-| Module            | Responsibilities                                                                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Account / Profile | Username/password login, database sessions, choose language. Aggregate: Player.                                 |
-| Matchmaking       | Random search and Friend Challenges. Teams/tournaments are planned. Aggregates: Lobby, FriendChallenge.         |
-| Match / Gameplay  | Asynchronous 1vs1 rounds, questions, turn deadlines, expiry and completion.                                      |
-| Gamification      | Scores, leaderboard, badges, daily quests and reward claims.                                                    |
-| Social            | No separate Social context is implemented; result sharing and general friend requests are planned.              |
-| Real-Time Gateway | Planned: live match session (WebSocket), presence and reconnection.                                              |
+| Module            | Responsibilities                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| Account / Profile | Username/password login, database sessions, choose language. Aggregate: Player.                         |
+| Matchmaking       | Random search and Friend Challenges. Teams/tournaments are planned. Aggregates: Lobby, FriendChallenge. |
+| Match / Gameplay  | Asynchronous 1vs1 rounds, questions, turn deadlines, expiry and completion.                             |
+| Gamification      | Scores, leaderboard, badges, daily quests and reward claims.                                            |
+| Social            | No separate Social context is implemented; result sharing and general friend requests are planned.      |
+| Real-Time Gateway | Planned: live match session (WebSocket), presence and reconnection.                                     |
 
-| From              | To                    | Trigger                           |
-| ----------------- | --------------------- | --------------------------------- |
-| Account / Profile | Matchmaking           | authenticated Player selects a mode  |
-| Matchmaking       | Match / Gameplay      | match created                     |
-| Match / Gameplay  | Gamification          | match completed → calculate score |
+| From              | To                    | Trigger                                  |
+| ----------------- | --------------------- | ---------------------------------------- |
+| Account / Profile | Matchmaking           | authenticated Player selects a mode      |
+| Matchmaking       | Match / Gameplay      | match created                            |
+| Match / Gameplay  | Gamification          | match completed → calculate score        |
 | Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match |
 | Match, Social     | Notification Provider | planned push delivery                    |
 | Account / Profile | Player / Session      | username/password login                  |
@@ -500,7 +500,7 @@ interface.
 | Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L126-L128)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L360)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L243)). |
 | Selection from a repository | [`MatchRepository.findIdsSatisfying`](../apps/api/src/domain/match/repositories.ts#L11)                                                      | Takes the specification instead of a date.                                                                                                                                                                         |
 | Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L117-L119)                                  | Evaluates `isSatisfiedBy` directly.                                                                                                                                                                                |
-| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Translates the specification's state and time criteria into `status = 'STARTED' AND turn_deadline <= now`; `MatchStateType` (5.4) turns the state into its name. A `NULL` deadline never matches `<=`.          |
+| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Translates the specification's state and time criteria into `status = 'STARTED' AND turn_deadline <= now`; `MatchStateType` (5.4) turns the state into its name. A `NULL` deadline never matches `<=`.             |
 | Client                      | [`ExpireOverdueMatches`](../apps/api/src/application/expire-overdue-matches.ts#L15)                                                          | `findIdsSatisfying(new OverdueMatch(this.now()))`                                                                                                                                                                  |
 
 **Illustration:**
@@ -984,11 +984,11 @@ adapter encoded the filter independently.
 
 **Specification refactoring.** The rules now have domain names and predicates:
 
-| Rule | Specification | Repository use |
-| ---- | ------------- | -------------- |
-| Lobby "open for a player": searching, same mode and language, player not already in it | [`OpenLobbyFor`](../apps/api/src/domain/matchmaking/open-lobby-for.ts) | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts) |
-| Lobby "the player is searching": searching and contains the player | [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts) |
-| Question "fits the round": category, difficulty and language match, and question has not been used | [`QuestionFitsRound`](../apps/api/src/domain/catalog/question-fits-round.ts) | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts) |
+| Rule                                                                                               | Specification                                                                  | Repository use                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lobby "open for a player": searching, same mode and language, player not already in it             | [`OpenLobbyFor`](../apps/api/src/domain/matchmaking/open-lobby-for.ts)         | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts)         |
+| Lobby "the player is searching": searching and contains the player                                 | [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts) |
+| Question "fits the round": category, difficulty and language match, and question has not been used | [`QuestionFitsRound`](../apps/api/src/domain/catalog/question-fits-round.ts)   | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts)  |
 
 Each specification exposes `isSatisfiedBy`. The domain and in-memory repositories evaluate that
 predicate. The MikroORM repositories do not evaluate the in-memory predicate; they translate the
