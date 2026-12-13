@@ -37,3 +37,4 @@ export * from "./matchmaking/lobby";
 export * from "./matchmaking/repositories";
 export * from "./shared/domain-error";
 export * from "./shared/events";
+export * from "./shared/utc-day";

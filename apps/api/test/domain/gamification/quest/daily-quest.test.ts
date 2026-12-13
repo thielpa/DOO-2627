@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   CorrectAnswersQuest,
   type DailyQuest,
-  DomainError,
   PlayMatchesQuest,
   WinMatchesQuest,
 } from "../../../../src/domain";
@@ -28,14 +27,17 @@ describe("DailyQuest", () => {
   });
 
   it("rejects an invalid validOn date", () => {
-    expect(() => PlayMatchesQuest.create("quest-1", "2026-02-30")).toThrow(DomainError);
+    expect(() => PlayMatchesQuest.create("quest-1", "2026-02-30")).toThrow(
+      "Daily quest date must be a valid UTC date",
+    );
   });
 
   it("rejects a match with an invalid finishedAt date", () => {
     const quest = PlayMatchesQuest.create("quest-1", "2026-01-01");
 
+    expect(quest.validOn).toBe("2026-01-01");
     expect(() => quest.appliesTo(finishedMatch({ finishedAt: new Date(Number.NaN) }))).toThrow(
-      DomainError,
+      "Finished match time must be a valid date",
     );
   });
 

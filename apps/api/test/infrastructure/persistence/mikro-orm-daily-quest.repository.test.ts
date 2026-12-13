@@ -30,6 +30,11 @@ describe("MikroOrmDailyQuestRepository", () => {
       WinMatchesQuest.create("q2", "2026-03-10"),
       CorrectAnswersQuest.create("q3", "2026-03-10"),
     ]);
+    expect(quests.map((quest) => quest.validOn)).toEqual([
+      "2026-03-10",
+      "2026-03-10",
+      "2026-03-10",
+    ]);
   });
 
   it("persists only the quest identity, player, date, and type", async () => {

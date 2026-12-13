@@ -1,4 +1,4 @@
-import type { RewardCounts } from "../../../domain";
+import { UtcDay, type RewardCounts } from "../../../domain";
 import type { RewardProgressRepository } from "../../../domain";
 import type { EnsureDailyQuests } from "./ensure-daily-quests";
 
@@ -24,7 +24,7 @@ export class GetMyDailyQuest {
   ) {}
 
   async execute(playerId: string): Promise<MyDailyQuest> {
-    const validOn = this.now().toISOString().slice(0, 10);
+    const validOn = UtcDay.fromInstant(this.now()).toString();
     const [quests, progresses] = await Promise.all([
       this.ensureDailyQuests.execute(playerId, validOn),
       this.progresses.forPlayer(playerId),
