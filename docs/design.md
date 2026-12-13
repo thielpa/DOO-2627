@@ -809,30 +809,33 @@ _Alternatives:_
 
 ### 6.1 Duplicated Code — selection rules in the repository adapters
 
-**Location and evidence.** The same smell as in 5.1: a rule for selecting aggregates is written in
-each repository adapter instead of once in the domain (_Duplicated Code_).
+**Location and evidence.** The selection rules are represented by domain specifications
+rather than being defined only in repository adapters:
 
-| Rule                                                                       | Written in                                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lobby "open for a player": searching, same mode, player not in it yet      | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L28), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts#L80-L86), guards of [`Lobby.join`](../apps/api/src/domain/matchmaking/lobby.ts#L58-L64)                              |
-| Lobby "the player is searching": searching, player in it                   | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L30-L35), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts#L88-L94)                                                                                                     |
-| Question "fits the round": category, difficulty, not used yet in the match | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts#L52-L63); [`Match.chooseCategory`](../apps/api/src/domain/match/match.ts#L165-L178) checks only "not used yet" |
+| Rule | Specification | Repository use |
+| ---- | ------------- | -------------- |
+| Lobby "open for a player": searching, same mode and language, player not already in it | [`OpenLobbyFor`](../apps/api/src/domain/matchmaking/open-lobby-for.ts) | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts) |
+| Lobby "the player is searching": searching and contains the player | [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts) |
+| Question "fits the round": category, difficulty and language match, and question has not been used | [`QuestionFitsRound`](../apps/api/src/domain/catalog/question-fits-round.ts) | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts) |
+
+Each specification exposes `isSatisfiedBy`. The in-memory repositories use that predicate,
+while the MikroORM repositories translate the specification's criteria into database queries.
+The specifications have separate, typed contracts; no common `Specification<T>` abstraction
+was added.
 
 **Design consequences.**
 
-- A change of a rule (e.g. matching by skill level) has to be made in every place.
-- The tests use the in-memory repositories, so they cannot catch an SQL query that drifts apart.
-- The domain does not check what the repositories return: the match accepts questions of another
-  category or difficulty, and a wrongly found lobby makes `Lobby.join` throw instead of opening a
-  new lobby.
+- The domain names each selection rule, and callers see the rule in the repository method
+  signature.
+- The in-memory and MikroORM adapters still represent the rule in different forms, so tests
+  cover both the predicate and its query translation.
 
-**Possible refactoring.** _Specification_ (Evans & Fowler, "Specifications"), as `OverdueMatch` in
-5.1: one object per rule (`OpenLobbyFor`, `SearchingLobbyOf`, `QuestionFitsRound`). The domain
-checks with `isSatisfiedBy`, the in-memory repository filters with it, and the MikroORM repository
-translates it into the query. With three specifications, a common `Specification<T>` interface
-becomes worthwhile.
+**Refactoring.** The rules were extracted into `OpenLobbyFor`, `SearchingLobbyOf`,
+and `QuestionFitsRound`, following the Specification pattern described in 5.1. The domain and
+in-memory repositories evaluate each specification with `isSatisfiedBy`; the MikroORM adapters
+translate the criteria into queries.
 
-**Implementation status: open.**
+**Implementation status: implemented.**
 
 ### 6.2 Switch Statements — status checks in `Match`
 
@@ -871,64 +874,38 @@ Two deviations from the refactoring.guru mechanics, both covered by GoF's notes 
 
 ### 6.3 Feature Envy — the friend-challenge use cases
 
-**Location and evidence.** The use cases decide on the data of `FriendChallenge` instead of
-asking the challenge to decide:
+**Location and evidence.** Before the refactoring, both response use cases checked the
+challenge status and invited Player themselves, while `FriendChallenge.respond` checked the
+pending status again. The response invariant now belongs to the aggregate:
 
-- [`AcceptFriendChallenge.execute`](../apps/api/src/application/accept-friend-challenge.ts#L30-L35)
-  and [`DeclineFriendChallenge.execute`](../apps/api/src/application/decline-friend-challenge.ts#L17-L22)
-  read `challenge.status` and `challenge.challengedPlayerId` and check themselves whether the
-  player may respond.
-- The rule "only the invited player may respond" is not in `FriendChallenge` at all.
-  [`accept(at)` and `decline(at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L70-L76)
-  do not take a player, so any caller can skip the rule.
-- The rule "only while pending" is written three times: in both use cases and again in
-  [`FriendChallenge.respond`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L90-L92).
+- [`FriendChallenge.accept(playerId, at)` and `decline(playerId, at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts)
+  delegate to `respond`, which checks that the challenge is pending, the caller is the invited
+  Player, and the timestamp is valid and does not precede creation.
+- [`AcceptFriendChallenge.execute`](../apps/api/src/application/accept-friend-challenge.ts)
+  and [`DeclineFriendChallenge.execute`](../apps/api/src/application/decline-friend-challenge.ts)
+  load the challenge, handle not-found cases, call the aggregate, and persist the result. They
+  keep repository locking and transaction coordination in the application layer.
+- [`InviteFriend.execute`](../apps/api/src/application/invite-friend.ts) relies on
+  `FriendChallenge.create` to reject self-challenges, avoiding a second check.
 
-This is the smell [_Feature Envy_](https://refactoring.guru/smells/feature-envy): "a method
-accesses the data of another object more than its own data". Here it is not the whole method:
-`execute` mostly coordinates its own collaborators (repositories, clock). Only the guard block
-envies `FriendChallenge`. The three copies of the pending check are the result of it
-([_Duplicate Code_](https://refactoring.guru/smells/duplicate-code)), and a change of the
-responder rule has to be made in both use cases
-([_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery)).
-
-[`InviteFriend.execute`](../apps/api/src/application/invite-friend.ts#L26-L28) has a related
-problem, but it is not Feature Envy, because no challenge exists yet at that point. It repeats the
-check "a player cannot challenge themselves" that
-[`FriendChallenge.create`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L36-L38)
-already makes, with the same message. This is plain Duplicate Code.
+This was [_Feature Envy_](https://refactoring.guru/smells/feature-envy) in the response use
+cases: they made decisions using challenge data. The repeated pending check was also
+[_Duplicate Code_](https://refactoring.guru/smells/duplicate-code), making changes to response
+rules a potential [_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery).
 
 **Design consequences.**
 
-- The aggregate does not protect its own invariant. A new caller of `accept` (e.g. an admin
-  action or a real-time handler, see 4.1) can let any player accept a challenge.
-- A change to who may respond (e.g. the challenger may withdraw a pending challenge) has to be
-  made in every use case, and the copies can drift apart.
-- The domain tests of `FriendChallenge` cannot cover the responder rule, because it only exists
-  in the application layer.
+- The aggregate now protects its response invariant for every caller.
+- Response validation and its error precedence are centralized and covered by domain tests.
+- The use cases still coordinate loading, locking, match creation on acceptance, and
+  persistence.
 
-**Possible refactoring.** The smell page's rule: "if things change at the same time, you should
-keep them in the same place." Because only part of the method envies the other object, the page
-recommends [_Extract Method_](https://refactoring.guru/extract-method) on that part, followed by
-[_Move Method_](https://refactoring.guru/move-method) into the class whose data it uses:
+**Refactoring.** The checks were moved into `FriendChallenge.respond` through the
+responder-aware `accept(playerId, at)` and `decline(playerId, at)` methods. The pending-state
+check still precedes responder authorization, preserving error precedence. Self-challenge
+validation is performed by `FriendChallenge.create`.
 
-1. Extract the guard block of the use cases.
-2. Move it into `FriendChallenge.respond`, next to the existing pending check, which replaces the
-   copies. The check order stays the same (pending first, then player), so the error responses
-   do not change. The player check keeps the code `NOT_ALLOWED`.
-3. Change the signatures to `accept(playerId, at)` and `decline(playerId, at)`. The use cases then
-   only load, call and save.
-
-For `InviteFriend` the duplicated check is simply removed, because `FriendChallenge.create`
-already throws the same error.
-
-The use cases still read `challengerPlayerId` and `challengedPlayerId` afterwards, to start the
-match. That is coordination, not a decision about the challenge, so it is not Feature Envy.
-
-The page's "When to Ignore" case does not apply: the behaviour is not kept apart on purpose to
-change it at runtime, as with Strategy or Visitor.
-
-**Implementation status: open.**
+**Implementation status: implemented.**
 
 ## Deliverables Iteration 1
 
