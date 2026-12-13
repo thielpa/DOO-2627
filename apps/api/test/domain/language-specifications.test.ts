@@ -47,7 +47,15 @@ describe("repository selection specifications", () => {
     const german = new Question("german", "en-food", "Prompt", "EASY", 1000, options, "DE");
     const used = new Question("used", "en-food", "Prompt", "EASY", 1000, options, "EN");
     const wrongCategory = new Question("category", "food", "Prompt", "EASY", 1000, options, "EN");
-    const wrongDifficulty = new Question("difficulty", "en-food", "Prompt", "HARD", 1000, options, "EN");
+    const wrongDifficulty = new Question(
+      "difficulty",
+      "en-food",
+      "Prompt",
+      "HARD",
+      1000,
+      options,
+      "EN",
+    );
 
     expect(specification.isSatisfiedBy(english)).toBe(true);
     expect(specification.isSatisfiedBy(german)).toBe(false);

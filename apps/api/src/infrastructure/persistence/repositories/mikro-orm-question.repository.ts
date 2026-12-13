@@ -4,10 +4,7 @@ import { Question, type QuestionFitsRound, type QuestionRepository } from "../..
 export class MikroOrmQuestionRepository implements QuestionRepository {
   constructor(private readonly em: EntityManager) {}
 
-  pickRandom(
-    specification: QuestionFitsRound,
-    count: number,
-  ): Promise<Question[]> {
+  pickRandom(specification: QuestionFitsRound, count: number): Promise<Question[]> {
     return this.em.find(
       Question,
       {

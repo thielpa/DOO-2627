@@ -1,5 +1,5 @@
-import { DomainError } from "../shared/domain-error";
 import { isLanguage, type Language } from "../catalog/language";
+import { DomainError } from "../shared/domain-error";
 
 /** Public representation of a Player. Authentication data is deliberately excluded. */
 export interface PlayerJson {
@@ -57,7 +57,8 @@ export class Player {
   }
 
   chooseLanguage(language: Language): void {
-    if (!isLanguage(language)) throw new DomainError("CONFLICT", "Player language is not supported");
+    if (!isLanguage(language))
+      throw new DomainError("CONFLICT", "Player language is not supported");
     this._activeLanguage = language;
   }
 

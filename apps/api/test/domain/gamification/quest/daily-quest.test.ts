@@ -10,9 +10,7 @@ describe("DailyQuest", () => {
     const dailyQuest = quest("quest-1", "PLAY_MATCHES");
 
     expect(
-      dailyQuest.appliesTo(
-        finishedMatch({ finishedAt: new Date("2026-01-01T23:59:59.999Z") }),
-      ),
+      dailyQuest.appliesTo(finishedMatch({ finishedAt: new Date("2026-01-01T23:59:59.999Z") })),
     ).toBe(true);
     expect(
       dailyQuest.appliesTo(
@@ -42,10 +40,12 @@ describe("DailyQuest", () => {
   it("measures only matches played toward the play quest", () => {
     const dailyQuest = quest("play", "PLAY_MATCHES");
 
-    expect(dailyQuest.isCompletedBy({ matchesPlayed: 3, matchesWon: 0, correctAnswers: 0 })).toBe(true);
-    expect(dailyQuest.isCompletedBy({ matchesPlayed: 2, matchesWon: 100, correctAnswers: 100 })).toBe(
-      false,
+    expect(dailyQuest.isCompletedBy({ matchesPlayed: 3, matchesWon: 0, correctAnswers: 0 })).toBe(
+      true,
     );
+    expect(
+      dailyQuest.isCompletedBy({ matchesPlayed: 2, matchesWon: 100, correctAnswers: 100 }),
+    ).toBe(false);
     expect(dailyQuest.target).toBe(3);
     expect(dailyQuest.rewardPoints).toBe(50);
   });
@@ -56,9 +56,9 @@ describe("DailyQuest", () => {
     expect(dailyQuest.isCompletedBy({ matchesPlayed: 100, matchesWon: 1, correctAnswers: 0 })).toBe(
       true,
     );
-    expect(dailyQuest.isCompletedBy({ matchesPlayed: 100, matchesWon: 0, correctAnswers: 100 })).toBe(
-      false,
-    );
+    expect(
+      dailyQuest.isCompletedBy({ matchesPlayed: 100, matchesWon: 0, correctAnswers: 100 }),
+    ).toBe(false);
     expect(dailyQuest.target).toBe(1);
     expect(dailyQuest.rewardPoints).toBe(30);
   });
@@ -66,10 +66,12 @@ describe("DailyQuest", () => {
   it("measures only correct answers toward the correct answers quest", () => {
     const dailyQuest = quest("correct", "CORRECT_ANSWERS");
 
-    expect(dailyQuest.isCompletedBy({ matchesPlayed: 0, matchesWon: 0, correctAnswers: 10 })).toBe(true);
-    expect(dailyQuest.isCompletedBy({ matchesPlayed: 100, matchesWon: 100, correctAnswers: 9 })).toBe(
-      false,
+    expect(dailyQuest.isCompletedBy({ matchesPlayed: 0, matchesWon: 0, correctAnswers: 10 })).toBe(
+      true,
     );
+    expect(
+      dailyQuest.isCompletedBy({ matchesPlayed: 100, matchesWon: 100, correctAnswers: 9 }),
+    ).toBe(false);
     expect(dailyQuest.target).toBe(10);
     expect(dailyQuest.rewardPoints).toBe(40);
   });

@@ -13,6 +13,9 @@ export const LobbySchema = privateStateSchema(Lobby, {
     _matchId: { type: "uuid", fieldName: "match_id", nullable: true },
   },
   indexes: [
-    { name: "lobby_status_mode_language_created_index", properties: ["_status", "_mode", "_language", "_createdAt"] },
+    {
+      name: "lobby_status_mode_language_created_index",
+      properties: ["_status", "_mode", "_language", "_createdAt"],
+    },
   ],
 });

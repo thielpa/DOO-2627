@@ -70,7 +70,16 @@ export class Match {
       { length: roundCount },
       (_, i) => new Round(i + 1, players[i % 2] as string),
     );
-    return new Match(id, mode, difficulty, scoringMode, [...players], rounds, turnTimeoutMs, language);
+    return new Match(
+      id,
+      mode,
+      difficulty,
+      scoringMode,
+      [...players],
+      rounds,
+      turnTimeoutMs,
+      language,
+    );
   }
 
   get id(): string {

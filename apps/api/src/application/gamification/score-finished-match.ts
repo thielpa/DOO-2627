@@ -47,14 +47,17 @@ export class ScoreFinishedMatch {
   private async evaluateRewards(match: FinishedMatch, now: Date): Promise<void> {
     const rewardsByPlayer = new Map(
       await Promise.all(
-        match.playerIds.map(async (playerId) => [
-          playerId,
-          (
-            await Promise.all(
-              this.rewardSources.map((source) => source.activeRewards(now, playerId)),
-            )
-          ).flat(),
-        ] as const),
+        match.playerIds.map(
+          async (playerId) =>
+            [
+              playerId,
+              (
+                await Promise.all(
+                  this.rewardSources.map((source) => source.activeRewards(now, playerId)),
+                )
+              ).flat(),
+            ] as const,
+        ),
       ),
     );
     if ([...rewardsByPlayer.values()].every((rewards) => rewards.length === 0)) return;

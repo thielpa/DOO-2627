@@ -33,9 +33,7 @@ export function LanguagePicker() {
       </select>
       {language.isError && <Message severity="error" text={language.error.message} />}
       {chooseLanguage.isError && <Message severity="error" text={chooseLanguage.error.message} />}
-      {chooseLanguage.isSuccess && (
-        <span role="status">Practice language updated.</span>
-      )}
+      {chooseLanguage.isSuccess && <span role="status">Practice language updated.</span>}
     </div>
   );
 }

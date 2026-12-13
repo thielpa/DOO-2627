@@ -1,6 +1,6 @@
 import type { Language } from "../catalog/language";
-import type { Lobby } from "./lobby";
 import type { GameMode } from "./game-mode";
+import type { Lobby } from "./lobby";
 
 /** A searching lobby of the same mode and language that does not contain this player. */
 export class OpenLobbyFor {

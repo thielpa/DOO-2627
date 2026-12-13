@@ -236,7 +236,13 @@ export const catalog: { id: string; name: string; language: Language; entries: E
         "I would liking water, please.",
         "I have a glass of water, please.",
       ],
-      ['Complete: "She ___ breakfast at seven every morning."', "has", "have", "having", "had have"],
+      [
+        'Complete: "She ___ breakfast at seven every morning."',
+        "has",
+        "have",
+        "having",
+        "had have",
+      ],
       [
         'What does "piece of cake" mean?',
         "Something very easy.",
@@ -281,7 +287,13 @@ export const catalog: { id: string; name: string; language: Language; entries: E
         "My flight leaving at six tomorrow.",
         "My flight leaves in six tomorrow.",
       ],
-      ['Choose the word for a place where trains stop.', "platform", "harbour", "runway", "junction"],
+      [
+        "Choose the word for a place where trains stop.",
+        "platform",
+        "harbour",
+        "runway",
+        "junction",
+      ],
     ],
   },
   {

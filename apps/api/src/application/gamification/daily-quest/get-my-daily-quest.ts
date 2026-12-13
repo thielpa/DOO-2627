@@ -1,5 +1,5 @@
-import { UtcDay, type RewardCounts } from "../../../domain";
 import type { RewardProgressRepository } from "../../../domain";
+import { type RewardCounts, UtcDay } from "../../../domain";
 import type { EnsureDailyQuests } from "./ensure-daily-quests";
 
 export interface MyDailyQuestItem {

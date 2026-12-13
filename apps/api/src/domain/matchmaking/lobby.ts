@@ -1,6 +1,6 @@
+import type { Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 import type { GameMode } from "./game-mode";
-import type { Language } from "../catalog/language";
 
 export type LobbyStatus = "SEARCHING" | "READY" | "STARTED";
 

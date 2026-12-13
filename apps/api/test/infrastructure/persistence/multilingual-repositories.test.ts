@@ -1,12 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { OpenLobbyFor, QuestionFitsRound, SearchingLobbyOf } from "../../../src/domain";
+import {
+  Lobby,
+  OpenLobbyFor,
+  Question,
+  QuestionFitsRound,
+  SearchingLobbyOf,
+} from "../../../src/domain";
 import { MikroOrmCategoryRepository } from "../../../src/infrastructure/persistence/repositories/mikro-orm-category.repository";
 import { MikroOrmLobbyRepository } from "../../../src/infrastructure/persistence/repositories/mikro-orm-lobby.repository";
 import { MikroOrmQuestionRepository } from "../../../src/infrastructure/persistence/repositories/mikro-orm-question.repository";
-import { Category } from "../../../src/domain";
-import { Question } from "../../../src/domain";
-import { Lobby } from "../../../src/domain";
 
 describe("language-aware repository queries", () => {
   it("loads categories only for the selected language", async () => {

@@ -12,14 +12,12 @@ import type {
   BadgeRepository,
   Category,
   CategoryRepository,
-  Difficulty,
-  Language,
   DailyQuest,
   DailyQuestRepository,
   FriendChallenge,
   FriendChallengeRepository,
-  GameMode,
   GamificationEvent,
+  Language,
   Lobby,
   LobbyRepository,
   Match,
@@ -30,16 +28,16 @@ import type {
   Player,
   PlayerRepository,
   Question,
-  QuestionRepository,
   QuestionFitsRound,
+  QuestionRepository,
   RewardProgress,
   RewardProgressRepository,
   RewardSource,
   Score,
   ScoreRepository,
+  SearchingLobbyOf,
   Session,
   SessionRepository,
-  SearchingLobbyOf,
 } from "../../src/domain";
 import { DomainError } from "../../src/domain";
 import { InProcessEventDispatcher } from "../../src/infrastructure/events/in-process-event-dispatcher";
@@ -55,10 +53,7 @@ export class InMemoryCategoryRepository implements CategoryRepository {
 export class InMemoryQuestionRepository implements QuestionRepository {
   constructor(private readonly questions: Question[]) {}
 
-  async pickRandom(
-    specification: QuestionFitsRound,
-    count: number,
-  ) {
+  async pickRandom(specification: QuestionFitsRound, count: number) {
     return this.questions
       .filter((question) => specification.isSatisfiedBy(question))
       .sort(() => Math.random() - 0.5)
@@ -81,15 +76,11 @@ export class InMemoryLobbyRepository implements LobbyRepository {
   }
 
   async findOpenFor(specification: OpenLobbyFor) {
-    return (
-      [...this.lobbies.values()].find((lobby) => specification.isSatisfiedBy(lobby)) ?? null
-    );
+    return [...this.lobbies.values()].find((lobby) => specification.isSatisfiedBy(lobby)) ?? null;
   }
 
   async findSearchingBy(specification: SearchingLobbyOf) {
-    return (
-      [...this.lobbies.values()].find((lobby) => specification.isSatisfiedBy(lobby)) ?? null
-    );
+    return [...this.lobbies.values()].find((lobby) => specification.isSatisfiedBy(lobby)) ?? null;
   }
 
   async save(lobby: Lobby) {
@@ -278,10 +269,12 @@ export class InMemoryDailyQuestRepository implements DailyQuestRepository {
   }
 
   async byIdForPlayer(id: string, playerId: string) {
-    return [...this.sets.entries()]
-      .filter(([key]) => key.startsWith(`${playerId}:`))
-      .flatMap(([, quests]) => quests)
-      .find((quest) => quest.id === id) ?? null;
+    return (
+      [...this.sets.entries()]
+        .filter(([key]) => key.startsWith(`${playerId}:`))
+        .flatMap(([, quests]) => quests)
+        .find((quest) => quest.id === id) ?? null
+    );
   }
 
   async saveForPlayerOn(playerId: string, validOn: string, quests: readonly DailyQuest[]) {
@@ -289,7 +282,10 @@ export class InMemoryDailyQuestRepository implements DailyQuestRepository {
     const existing = this.sets.get(key) ?? [];
     const types = new Set(existing.map((quest) => quest.questType));
     if (quests.some((quest) => types.has(quest.questType))) {
-      throw new DomainError("CONFLICT", "A daily quest type already exists for this player and date");
+      throw new DomainError(
+        "CONFLICT",
+        "A daily quest type already exists for this player and date",
+      );
     }
     this.sets.set(key, [...existing, ...quests]);
   }

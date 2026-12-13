@@ -1,9 +1,9 @@
 import {
   type GameMode,
+  type Language,
   type Match,
   Match as MatchAggregate,
   type MatchRepository,
-  type Language,
   type ScoringMode,
 } from "../domain";
 

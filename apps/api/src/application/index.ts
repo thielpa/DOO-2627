@@ -22,11 +22,11 @@ import { CreateSession } from "./create-session";
 import { DeclineFriendChallenge } from "./decline-friend-challenge";
 import type { EventDispatcher } from "./event-dispatcher";
 import { ExpireOverdueMatches } from "./expire-overdue-matches";
-import { EnsureDailyQuests } from "./gamification/daily-quest/ensure-daily-quests";
-import { DailyQuestRewardSource } from "./gamification/daily-quest/daily-quest-reward-source";
-import { ClaimReward } from "./gamification/daily-quest/claim-reward";
-import { GetMyDailyQuest } from "./gamification/daily-quest/get-my-daily-quest";
 import { createGamificationUseCases, type LeaderboardQuery } from "./gamification";
+import { ClaimReward } from "./gamification/daily-quest/claim-reward";
+import { DailyQuestRewardSource } from "./gamification/daily-quest/daily-quest-reward-source";
+import { EnsureDailyQuests } from "./gamification/daily-quest/ensure-daily-quests";
+import { GetMyDailyQuest } from "./gamification/daily-quest/get-my-daily-quest";
 import { GetLobby } from "./get-lobby";
 import { GetMatchView } from "./get-match-view";
 import { GetPlayerIdentity } from "./get-player-identity";
@@ -44,10 +44,10 @@ import { Transactional } from "./transactional";
 import { ValidateSession } from "./validate-session";
 
 export type { AcceptedFriendChallenge } from "./accept-friend-challenge";
-export { ChooseLanguage } from "./choose-language";
 export type { AnswerResult } from "./answer-question";
 export type { AuthenticatedPlayer, AuthenticatePlayerInput } from "./authenticate-player";
 export { AuthenticationError } from "./authenticate-player";
+export { ChooseLanguage } from "./choose-language";
 export type { CreatedSession } from "./create-session";
 export { SESSION_LIFETIME_MS } from "./create-session";
 export type { EventDispatcher } from "./event-dispatcher";
@@ -62,12 +62,12 @@ export type {
   MatchPoints,
   MyBadges,
 } from "./gamification";
-export type { MyDailyQuest, MyDailyQuestItem } from "./gamification/daily-quest/get-my-daily-quest";
-export type { ClaimRewardResult } from "./gamification/daily-quest/claim-reward";
 export { BadgeRewardSource } from "./gamification/badge/badge-reward-source";
+export type { ClaimRewardResult } from "./gamification/daily-quest/claim-reward";
+export type { MyDailyQuest, MyDailyQuestItem } from "./gamification/daily-quest/get-my-daily-quest";
 export type { LobbyView } from "./get-lobby";
-export { GetPlayerLanguage } from "./get-player-language";
 export type { CurrentRoundView, MatchView, RoundView } from "./get-match-view";
+export { GetPlayerLanguage } from "./get-player-language";
 export type { CategoryView } from "./list-categories";
 export type { FriendChallengeLists } from "./list-friend-challenges";
 export type { MatchResult, MatchSummary } from "./match-summary";
@@ -122,10 +122,7 @@ export function createUseCases(
   const ensureDailyQuests = new Transactional(new EnsureDailyQuests(dailyQuests), transaction);
   const gamificationRepositories = {
     ...repositories,
-    rewardSources: [
-      ...repositories.rewardSources,
-      new DailyQuestRewardSource(ensureDailyQuests),
-    ],
+    rewardSources: [...repositories.rewardSources, new DailyQuestRewardSource(ensureDailyQuests)],
   };
   return {
     authenticatePlayer: new AuthenticatePlayer(players, passwordHasher),
@@ -162,13 +159,7 @@ export function createUseCases(
     expireOverdueMatches: new ExpireOverdueMatches(matches, transaction, events, now),
     getMyDailyQuest: new GetMyDailyQuest(ensureDailyQuests, repositories.rewardProgresses, now),
     claimReward: new Transactional(
-      new ClaimReward(
-        dailyQuests,
-        repositories.rewardProgresses,
-        repositories.scores,
-        events,
-        now,
-      ),
+      new ClaimReward(dailyQuests, repositories.rewardProgresses, repositories.scores, events, now),
       transaction,
     ),
     ...createGamificationUseCases(gamificationRepositories, events, now),

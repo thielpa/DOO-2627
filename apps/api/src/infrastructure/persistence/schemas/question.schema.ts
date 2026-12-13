@@ -22,6 +22,9 @@ export const QuestionSchema = privateStateSchema(Question, {
     options: { kind: "embedded", entity: () => AnswerOption, array: true },
   },
   indexes: [
-    { name: "question_language_category_difficulty_index", properties: ["language", "categoryId", "difficulty"] },
+    {
+      name: "question_language_category_difficulty_index",
+      properties: ["language", "categoryId", "difficulty"],
+    },
   ],
 });

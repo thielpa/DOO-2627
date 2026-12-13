@@ -4,9 +4,7 @@ export class Migration20261213120000_MultilingualSupport extends Migration {
   override name = "Migration20261213120000_MultilingualSupport";
 
   override up(): void | Promise<void> {
-    this.addSql(
-      `alter table "player" add "active_language" varchar(2) not null default 'DE';`,
-    );
+    this.addSql(`alter table "player" add "active_language" varchar(2) not null default 'DE';`);
     this.addSql(`alter table "player" alter column "active_language" drop default;`);
 
     this.addSql(`alter table "category" add "language" varchar(2) not null default 'DE';`);

@@ -1,8 +1,8 @@
 import {
   DomainError,
   type MatchRepository,
-  QuestionFitsRound,
   QUESTIONS_PER_ROUND,
+  QuestionFitsRound,
   type QuestionRepository,
 } from "../domain";
 
@@ -21,12 +21,7 @@ export class ChooseCategory {
     match.assertCanChooseCategory(playerId, now);
 
     const questions = await this.questions.pickRandom(
-      new QuestionFitsRound(
-        categoryId,
-        match.difficulty,
-        match.language,
-        match.usedQuestionIds(),
-      ),
+      new QuestionFitsRound(categoryId, match.difficulty, match.language, match.usedQuestionIds()),
       QUESTIONS_PER_ROUND,
     );
     if (questions.length < QUESTIONS_PER_ROUND) {

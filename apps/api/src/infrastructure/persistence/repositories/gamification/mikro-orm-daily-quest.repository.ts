@@ -1,5 +1,5 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { DailyQuest, UtcDay, type DailyQuestRepository } from "../../../../domain";
+import { DailyQuest, type DailyQuestRepository, UtcDay } from "../../../../domain";
 import { DailyQuestRecord } from "../../schemas/gamification/daily-quest.schema";
 
 export class MikroOrmDailyQuestRepository implements DailyQuestRepository {

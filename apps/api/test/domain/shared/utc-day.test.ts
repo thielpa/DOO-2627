@@ -9,15 +9,9 @@ describe("UtcDay", () => {
   });
 
   it("derives the date from the UTC instant, including offset instants", () => {
-    expect(UtcDay.fromInstant(new Date("2026-03-10T23:59:59.999Z")).toString()).toBe(
-      "2026-03-10",
-    );
-    expect(UtcDay.fromInstant(new Date("2026-03-11T00:00:00.000Z")).toString()).toBe(
-      "2026-03-11",
-    );
-    expect(UtcDay.fromInstant(new Date("2026-03-11T00:30:00+02:00")).toString()).toBe(
-      "2026-03-10",
-    );
+    expect(UtcDay.fromInstant(new Date("2026-03-10T23:59:59.999Z")).toString()).toBe("2026-03-10");
+    expect(UtcDay.fromInstant(new Date("2026-03-11T00:00:00.000Z")).toString()).toBe("2026-03-11");
+    expect(UtcDay.fromInstant(new Date("2026-03-11T00:30:00+02:00")).toString()).toBe("2026-03-10");
   });
 
   it("contains instants from UTC midnight up to, but not including, next midnight", () => {

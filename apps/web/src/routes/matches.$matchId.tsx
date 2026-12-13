@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProgressSpinner } from "primereact/progressspinner";
 import { LoadError } from "../components/load-error";
+import { LanguageTag } from "../components/match/language-tag";
 import { MatchStage } from "../components/match/match-stage";
 import { DifficultyTag, MatchStatusTag, TurnTimeLeft } from "../components/match/match-status-tag";
 import { RoundOverview } from "../components/match/round-overview";
-import { LanguageTag } from "../components/match/language-tag";
 import { useMatchPlay } from "../lib/use-match-play";
 
 export const Route = createFileRoute("/matches/$matchId")({

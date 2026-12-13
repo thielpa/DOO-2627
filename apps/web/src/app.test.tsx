@@ -71,9 +71,11 @@ it("loads the player's language and persists a new selection", async () => {
   fireEvent.change(picker, { target: { value: "EN" } });
 
   expect(await screen.findByText("Practice language updated.")).toBeInTheDocument();
-  expect(fetch.mock.calls.some(([input, init]) =>
-    String(input).includes("/api/me/language") && init?.method === "PUT",
-  )).toBe(true);
+  expect(
+    fetch.mock.calls.some(
+      ([input, init]) => String(input).includes("/api/me/language") && init?.method === "PUT",
+    ),
+  ).toBe(true);
 });
 
 const summary: MatchSummary = {

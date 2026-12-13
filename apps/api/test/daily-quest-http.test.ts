@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { createApp } from "../src/http/app";
 import { RewardProgress } from "../src/domain";
+import { createApp } from "../src/http/app";
 import { finishedMatch } from "./support/gamification-fixtures";
 import { inMemoryUseCases } from "./support/in-memory-repositories";
 
@@ -92,7 +92,9 @@ describe("GET /api/me/daily-quest", () => {
     const aliceResult = (await (await get(alice.cookie)).json()) as {
       quests: { id: string }[];
     };
-    const bobResult = (await (await get(bob.cookie, { "X-Player-Id": alice.identity.id })).json()) as {
+    const bobResult = (await (
+      await get(bob.cookie, { "X-Player-Id": alice.identity.id })
+    ).json()) as {
       quests: { id: string }[];
     };
 

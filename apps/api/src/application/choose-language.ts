@@ -2,9 +2,8 @@ import {
   DomainError,
   type Language,
   type LobbyRepository,
-  Player,
-  SearchingLobbyOf,
   type PlayerRepository,
+  SearchingLobbyOf,
 } from "../domain";
 
 export class ChooseLanguage {

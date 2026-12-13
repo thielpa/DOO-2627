@@ -10,13 +10,13 @@ import { authRoutes } from "./routes/auth";
 import { myBadgesRoutes } from "./routes/badges";
 import { categoryRoutes } from "./routes/categories";
 import { myDailyQuestRoutes } from "./routes/daily-quest";
-import { questRoutes } from "./routes/quests";
 import { friendChallengeRoutes } from "./routes/friend-challenges";
 import { healthRoutes } from "./routes/health";
 import { leaderboardRoutes } from "./routes/leaderboard";
 import { matchRoutes } from "./routes/matches";
-import { myLanguageRoutes } from "./routes/my-language";
 import { matchmakingRoutes } from "./routes/matchmaking";
+import { myLanguageRoutes } from "./routes/my-language";
+import { questRoutes } from "./routes/quests";
 import { requireSameOriginForUnsafeMethods } from "./same-origin-unsafe";
 
 /** Wraps the handling of one request, e.g. to give it its own persistence context. */
