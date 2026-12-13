@@ -1,5 +1,6 @@
 import type { Difficulty } from "../catalog/difficulty";
 import { ANSWER_GRACE_MS, type Question } from "../catalog/question";
+import type { Answer } from "../catalog/question-type/answer";
 import type { GameMode } from "../matchmaking/game-mode";
 import { DomainError } from "../shared/domain-error";
 import type { MatchEvent, NewEvent, ScoringMode } from "../shared/events";
@@ -207,9 +208,9 @@ export class Match {
 
   /**
    * Records the answer to a shown question. The time needed is measured from when the question
-   * was shown, and the Question decides whether the option is correct.
+   * was shown. The match does not look into the answer, so a new question type does not change it.
    */
-  answer(playerId: string, question: Question, optionId: string | null, now: Date): PlayerAnswer {
+  answer(playerId: string, question: Question, given: Answer | null, now: Date): PlayerAnswer {
     const round = this.requireTurnWithCategory(playerId, now);
     // Only the question that was shown can be answered: the player's next unanswered one.
     const shownAt = round.shownAt;
@@ -218,13 +219,8 @@ export class Match {
     }
 
     const timeNeededMs = Math.max(0, now.getTime() - shownAt.getTime());
-    const answer = new PlayerAnswer(
-      playerId,
-      question.id,
-      optionId,
-      timeNeededMs,
-      question.isCorrectAnswer(optionId, timeNeededMs),
-    );
+    const accuracy = question.accuracy(given, timeNeededMs);
+    const answer = new PlayerAnswer(playerId, question.id, given, timeNeededMs, accuracy);
     round.record(answer);
 
     if (this._players.every((p) => round.hasAnsweredAll(p))) {

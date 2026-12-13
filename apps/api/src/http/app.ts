@@ -10,12 +10,12 @@ import { authRoutes } from "./routes/auth";
 import { myBadgesRoutes } from "./routes/badges";
 import { categoryRoutes } from "./routes/categories";
 import { myDailyQuestRoutes } from "./routes/daily-quest";
-import { questRoutes } from "./routes/quests";
 import { friendChallengeRoutes } from "./routes/friend-challenges";
 import { healthRoutes } from "./routes/health";
 import { leaderboardRoutes } from "./routes/leaderboard";
 import { matchRoutes } from "./routes/matches";
 import { matchmakingRoutes } from "./routes/matchmaking";
+import { questRoutes } from "./routes/quests";
 import { requireSameOriginForUnsafeMethods } from "./same-origin-unsafe";
 
 /** Wraps the handling of one request, e.g. to give it its own persistence context. */
@@ -28,7 +28,8 @@ export interface AppDependencies {
   orm?: MikroORM;
 }
 
-const statusOf: Record<DomainErrorCode, 403 | 404 | 409> = {
+const statusOf: Record<DomainErrorCode, 400 | 403 | 404 | 409> = {
+  INVALID: 400,
   NOT_FOUND: 404,
   NOT_ALLOWED: 403,
   CONFLICT: 409,

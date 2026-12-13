@@ -1,16 +1,16 @@
-import { Button } from "primereact/button";
 import { Card } from "primereact/card";
 import { ProgressBar } from "primereact/progressbar";
 import { useEffect, useRef, useState } from "react";
-import type { QuestionView } from "../../lib/api";
+import type { AnswerFields, QuestionView } from "../../lib/api";
+import { AnswerInput } from "./answer-input";
 import { type RoundPosition, RoundProgress } from "./round-progress";
 
 interface Props {
   question: QuestionView;
   position: RoundPosition;
   disabled: boolean;
-  /** `optionId` is null when the time ran out. The server measures the time needed. */
-  onAnswer: (optionId: string | null) => void;
+  // No time needed: the server measures it, so clients cannot report a faster answer.
+  onAnswer: (answer: AnswerFields | null) => void;
 }
 
 const TICK_MS = 100;
@@ -21,10 +21,10 @@ export function QuestionCard({ question, position, disabled, onAnswer }: Props) 
   const hasAnsweredRef = useRef(false);
   const [elapsedMs, setElapsedMs] = useState(() => performance.now() - startedAtMs.current);
 
-  const submit = (optionId: string | null) => {
+  const submit = (answer: AnswerFields | null) => {
     if (hasAnsweredRef.current) return;
     hasAnsweredRef.current = true;
-    onAnswer(optionId);
+    onAnswer(answer);
   };
 
   useEffect(() => {
@@ -47,16 +47,8 @@ export function QuestionCard({ question, position, disabled, onAnswer }: Props) 
     <Card title={question.text}>
       <RoundProgress position={position} isAnswered={false} />
       <ProgressBar value={remainingPercent} showValue={false} style={{ height: "0.5rem" }} />
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {question.options.map((option) => (
-          <Button
-            key={option.id}
-            label={option.text}
-            outlined
-            disabled={disabled || isTimeUp}
-            onClick={() => submit(option.id)}
-          />
-        ))}
+      <div className="mt-4">
+        <AnswerInput question={question} disabled={disabled || isTimeUp} onAnswer={submit} />
       </div>
     </Card>
   );

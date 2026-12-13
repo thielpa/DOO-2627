@@ -1,4 +1,4 @@
-import { AnswerOption, Category, Question } from "../../src/domain";
+import { AnswerOption, Category, MultipleChoice, Question } from "../../src/domain";
 
 export const categories = [new Category("food", "Food"), new Category("travel", "Travel")];
 
@@ -9,11 +9,17 @@ export const categories = [new Category("food", "Food"), new Category("travel", 
 export const questions = categories.flatMap((category) =>
   Array.from({ length: 10 }, (_, i) => i + 1).map(
     (n) =>
-      new Question(`${category.id}-${n}`, category.id, `${category.name} ${n}`, "EASY", 20_000, [
-        new AnswerOption(`${category.id}-${n}-ok`, "right", true),
-        new AnswerOption(`${category.id}-${n}-no`, "wrong", false),
-        new AnswerOption(`${category.id}-${n}-x`, "also wrong", false),
-        new AnswerOption(`${category.id}-${n}-y`, "wrong too", false),
-      ]),
+      new Question(
+        `${category.id}-${n}`,
+        category.id,
+        `${category.name} ${n}`,
+        "EASY",
+        new MultipleChoice([
+          new AnswerOption(`${category.id}-${n}-ok`, "right", true),
+          new AnswerOption(`${category.id}-${n}-no`, "wrong", false),
+          new AnswerOption(`${category.id}-${n}-x`, "also wrong", false),
+          new AnswerOption(`${category.id}-${n}-y`, "wrong too", false),
+        ]),
+      ),
   ),
 );

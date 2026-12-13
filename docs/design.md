@@ -291,52 +291,55 @@ The analysis follows Khononov.
 #### 4.2.1 Context
 
 Today every question is multiple choice: a text and four options, one of them correct. In the new
-scenario, more **answer kinds** are added:
+scenario, more **question types** are added:
 
 - **Multiple choice** (as today): choose one of the options.
-- **Typed answer:** type the translation; several spellings can be accepted.
+- **Text entry:** type the translation; several spellings can be accepted.
 - **Word order:** put the given words in the right order to form a sentence.
 
-Timer, rounds, score and turn-based play **do not change**. A round can mix kinds.
+Rounds, score and turn-based play **do not change**. Every question still has a time limit, but
+its length depends on the type (typing takes longer than choosing). A round can mix types. An
+answer is now measured as an accuracy from 0 to 1, so a typed answer with a typo is _almost_
+correct; until there are partial points, it still earns the full point.
 
 **Why this change is plausible.**
 
 - The product is about practising languages. Choosing from options trains recognition only;
   typing and ordering words train active recall and grammar.
-- Language apps usually offer all of these, and more kinds follow (listening, matching pairs).
+- Language apps usually offer all of these, and more types follow (listening, matching pairs).
 
 **Parts of the system affected.**
 
-| Part                                           | Impact                                            |
-| ---------------------------------------------- | ------------------------------------------------- |
-| Catalog (`Question`, `AnswerOption`)           | High: the answer rules depend on the kind         |
-| Match (`Match.answer`, `PlayerAnswer`)         | Small: the given answer is no longer an option id |
-| Application (`ShowQuestion`, `AnswerQuestion`) | Medium: question view and solution per kind       |
-| Persistence, seed and HTTP API                 | Medium: new columns and answer body               |
-| Client (React Web App)                         | High: one input and feedback view per kind        |
-| Matchmaking, Gamification, Social, Account     | None                                              |
+| Part                                           | Impact                                         |
+| ---------------------------------------------- | ---------------------------------------------- |
+| Catalog (`Question`, `AnswerOption`)           | High: the answer rules depend on the type      |
+| Match (`Match.answer`, `PlayerAnswer`)         | Small: `Answer` instead of option id, accuracy |
+| Application (`ShowQuestion`, `AnswerQuestion`) | Medium: question view and solution per type    |
+| Persistence, seed and HTTP API                 | Medium: new columns and answer body            |
+| Client (React Web App)                         | High: one input and feedback view per type     |
+| Matchmaking, Gamification, Social, Account     | None                                           |
 
-**Situation before the change.**
+**Situation before the change** (links point to commit `ffe3868`, before the implementation).
 
 Every question is multiple (single) choice: a `Question` has exactly four
 `AnswerOption`s, one of them correct. The question decides whether an answer is correct:
-[`isCorrectAnswer`](../apps/api/src/domain/catalog/question.ts#L42-L53) checks that the chosen
+[`isCorrectAnswer`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/catalog/question.ts#L42-L53) checks that the chosen
 option is the correct one and that it was given within the time limit. The Match asks the question
 and does not look at the content of the answer. A given answer is the id of the chosen option
-(`optionId`). It is sent by the [client](../apps/web/src/components/match/question-card.tsx#L50-L60),
+(`optionId`). It is sent by the [client](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/web/src/components/match/question-card.tsx#L50-L60),
 passed through the API and the use case to
-[`Match.answer`](../apps/api/src/domain/match/match.ts#L212-L240), and stored in
-[`PlayerAnswer`](../apps/api/src/domain/match/player-answer.ts#L6). After answering, the client is
+[`Match.answer`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/match/match.ts#L212-L240), and stored in
+[`PlayerAnswer`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/match/player-answer.ts#L6). After answering, the client is
 told the id of the correct option.
 
 **Alternatives analysed.**
 
-- **A. Type field and conditionals.** `Question` gets a `type` and nullable fields per kind; every
-  place that needs the kind uses `switch (question.type)`.
-- **B. Answer kinds as objects (Strategy).** `Question` _has_ an `AnswerKind` (`MultipleChoice`,
-  `TypedAnswer`, `WordOrder`) that checks an answer and builds its view and solution. A
-  `GivenAnswer` value object replaces `optionId`; `Question` keeps the time rule.
-- **C. Subclasses of `Question`.** One subclass per kind.
+- **A. Type field and conditionals.** `Question` gets a `type` and nullable fields per type; every
+  place that needs the type uses `switch (question.type)`.
+- **B. Question types as objects (Strategy).** `Question` _has_ a `QuestionType` (`MultipleChoice`,
+  `TextEntry`, `WordOrder`) that checks an answer and builds its view and solution. A
+  `Answer` value object replaces `optionId`; `Question` keeps the time rule.
+- **C. Subclasses of `Question`.** One subclass per type.
 
 #### 4.2.2 Coupling and cohesion
 
@@ -345,36 +348,36 @@ The analysis follows Khononov, as in 4.1.
 **Current state.**
 
 - _`Match` → `Question`:_ the Match only asks the question whether an answer is correct, so the
-  match rules are already independent of the kind.
+  match rules are already independent of the type.
 - _`optionId` ↔ every layer:_ "an answer is the id of one of four options" is a primitive that
   travels from the client through API, use case and Match into the database (_Primitive
-  Obsession_, Fowler, _Refactoring_). Every layer depends on the multiple-choice kind.
-- _`isCorrectAnswer`:_ mixes the time limit (a game rule, the same for every kind) with the option
-  check (a rule of the kind).
+  Obsession_, Fowler, _Refactoring_). Every layer depends on the multiple-choice type.
+- _`isCorrectAnswer`:_ mixes the time limit (a game rule, the same for every type) with the option
+  check (a rule of the type).
 
 **Integrations per alternative.**
 
 - **A. Type field and conditionals.**
-  - _A1, `Question` ↔ rules of all kinds:_ the kinds share almost nothing, but sit in one class.
-  - _A2, `switch` places ↔ set of kinds:_ use cases, API and client each must know every kind; a
-    new kind changes all of them (_Repeated Switches_, Fowler).
-- **B. Answer kinds as objects.**
-  - _B1, `AnswerKind` ↔ its own rules:_ check, view and solution of a kind are in one class.
-  - _B2, `Match` → `Question`:_ the Match passes the `GivenAnswer` on without looking into it.
+  - _A1, `Question` ↔ rules of all types:_ the types share almost nothing, but sit in one class.
+  - _A2, `switch` places ↔ set of types:_ use cases, API and client each must know every type; a
+    new type changes all of them (_Repeated Switches_, Fowler).
+- **B. Question types as objects.**
+  - _B1, `QuestionType` ↔ its own rules:_ check, view and solution of a type are in one class.
+  - _B2, `Match` → `Question`:_ the Match passes the `Answer` on without looking into it.
 - **C. Subclasses of `Question`.**
   - _C1, subclass ↔ base `Question`:_ each subclass inherits state and the time rule.
   - _C2, class hierarchy ↔ ORM mapping:_ every subclass needs its own mapping and columns.
 
-In every alternative the client needs one input view per kind; this is the feature itself.
+In every alternative the client needs one input view per type; this is the feature itself.
 
 A second axis of variation is likely to follow: listening
-questions would play audio as prompts. With B the prompt becomes a second object next to the `AnswerKind`.
+questions would play audio as prompts. With B the prompt becomes a second object next to the `QuestionType`.
 
 | Integration                        | Strength                      | Distance             | Volatility | Result                    |
 | ---------------------------------- | ----------------------------- | -------------------- | ---------- | ------------------------- |
-| A1 `Question` ↔ rules of all kinds | low (little shared knowledge) | same class           | high       | **Local complexity**      |
-| A2 `switch` places ↔ set of kinds  | functional                    | other layers, client | high       | **Global complexity**     |
-| B1 `AnswerKind` ↔ its own rules    | functional                    | same class           | high       | Balanced (cohesion)       |
+| A1 `Question` ↔ rules of all types | low (little shared knowledge) | same class           | high       | **Local complexity**      |
+| A2 `switch` places ↔ set of types  | functional                    | other layers, client | high       | **Global complexity**     |
+| B1 `QuestionType` ↔ its own rules  | functional                    | same class           | high       | Balanced (cohesion)       |
 | B2 `Match` → `Question`            | contract                      | other module         | low        | Balanced (loose coupling) |
 | C1 Subclass ↔ base `Question`      | intrusive (inherited state)   | same module          | high       | Balanced, but rigid       |
 | C2 Class hierarchy ↔ ORM mapping   | model                         | infrastructure       | high       | **Unbalanced**            |
@@ -384,43 +387,44 @@ questions would play audio as prompts. With B the prompt becomes a second object
 | Criterion                        | A                                    | B                      | C                     |
 | -------------------------------- | ------------------------------------ | ---------------------- | --------------------- |
 | Balance                          | Local and global complexity (A1, A2) | Balanced               | Unbalanced (C2)       |
-| Adding a kind                    | Change every `switch`                | One class, client view | Subclass and mapping  |
+| Adding a type                    | Change every `switch`                | One class, client view | Subclass and mapping  |
 | Second axis (prompt: text/audio) | More `switch`es                      | Second object          | Class per combination |
 | Risk to multiple choice          | High                                 | Low                    | Medium                |
 
 #### 4.2.3 Decision and consequences
 
-> **Alternative B was chosen:** answer kinds as objects (_Strategy_, GoF) and a `GivenAnswer`
-> value object (Evans) instead of `optionId`.
+> **Alternative B was chosen:** question types as objects (_Strategy_, GoF, see 5.5) and an `Answer`
+> [value object](https://martinfowler.com/bliki/ValueObject.html) (Evans, see 5.6) instead of `optionId`.
 
 **Justification.**
 
-1. **Strong coupling stays close (B1).** Everything about a kind is in one class.
-2. **Weak coupling across the distance (B2).** A new kind does not touch the Match, its events or
+1. **Strong coupling stays close (B1).** Everything about a type is in one class.
+2. **Weak coupling across the distance (B2).** A new type does not touch the Match, its events or
    the use cases.
 
 **Accepted costs.**
 
-- More small classes, and a kind-specific answer format shared between API and client.
-- The client still changes for every kind.
-- Typed answers can be rejected for a missing spelling; the catalog must list common variants.
+- More small classes, and a type-specific answer format shared between API and client.
+- The client still changes for every type.
+- Text entry can reject a correct answer whose spelling is missing. Case, punctuation and accents
+  are ignored, written-out umlauts are accepted and one typo per word of 4+ letters is tolerated,
+  but the catalog must still list common variants.
 
-**Planned effect on the diagrams.** The scenario is not implemented yet, so the diagrams still show
-the current model. These changes will be made in `DomainModel.drawio` and `ComponentDiagram.drawio`
-together with the implementation.
+**Effect on the diagrams.** These changes are made in `DomainModel.drawio` and
+`ComponentDiagram.drawio` (thick blue border):
 
-| Decision                                                                                       | Where it will appear                                 |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `Question` ◆ 1 `AnswerKind` (interface) with `MultipleChoice`, `TypedAnswer`, `WordOrder`      | `DomainModel.drawio` (Catalog)                       |
-| `AnswerOption` (4) owned by `MultipleChoice` instead of `Question`                             | `DomainModel.drawio` (Catalog)                       |
-| `GivenAnswer` value object in `PlayerAnswer`; association `selected` to `AnswerOption` removed | `DomainModel.drawio` (Quiz Match)                    |
-| `Match.answer(AnswerOption)` becomes `Match.answer(GivenAnswer)`                               | `DomainModel.drawio` (Quiz Match)                    |
-| Question Catalog: question kinds (choice, typed, word order)                                   | `ComponentDiagram.drawio` (Match / Gameplay Service) |
+| Decision                                                                                  | Where it appears                                     |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `Question` ◆ 1 `QuestionType` (interface) with `MultipleChoice`, `TextEntry`, `WordOrder` | `DomainModel.drawio` (Catalog)                       |
+| `AnswerOption` (4) owned by `MultipleChoice` instead of `Question`                        | `DomainModel.drawio` (Catalog)                       |
+| `Answer` value object in `PlayerAnswer`; association `selected` to `AnswerOption` removed | `DomainModel.drawio` (Quiz Match)                    |
+| `Match.answer(AnswerOption)` becomes `Match.answer(Answer)`                               | `DomainModel.drawio` (Quiz Match)                    |
+| Question Catalog: question types (multiple choice, text entry, word order)                | `ComponentDiagram.drawio` (Match / Gameplay Service) |
 
 No new component and no new dependency: the change stays inside the Match / Gameplay Service and
 the client.
 
-**Implementation status: open.**
+**Implementation status: implemented** (code in 5.5 and 5.6, diagrams as listed above).
 
 ---
 
@@ -804,6 +808,250 @@ _Alternatives:_
 - An exhaustive `switch` on the `MatchStatus` union with a `never` check in each method: the
   compiler then reports a forgotten case as well, without new classes. The rules stay sorted by
   method instead of by status, so the rules of one status are still spread over `Match`. Also this would not fix the code smell `Switch Statements`.
+
+### 5.5 Strategy Pattern for question types
+
+#### Problem in context
+
+Scenario 4.2 adds text-entry and word-order questions next to multiple choice. Every question,
+whatever its type, goes through the same steps in a round: it is shown, the player answers, the
+answer is measured, and the solution is revealed. Each type does every one of these steps
+differently:
+
+| Step                    | Multiple choice                         | Text entry                                                               | Word order                         |
+| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
+| Show the question       | the text and 4 options, without the key | only the text                                                            | the text and the words, sorted A–Z |
+| Read the player's input | an `optionId` of this question          | a typed text of at most 200 characters                                   | the words in the player's order    |
+| Measure the answer      | right option or not (1 or 0)            | word by word, one typo per word of 4+ letters ("die Rechnug" gives 0.91) | exactly the right order or not     |
+| Reveal the solution     | the correct option                      | the first accepted spelling                                              | the sentence                       |
+| Time limit              | 10 s                                    | 20 s                                                                     | 20 s                               |
+
+Before, the only type was hard-wired: `Question` owned exactly four options, and an answer was an
+`optionId` in every layer
+([_Primitive Obsession_](https://refactoring.guru/smells/primitive-obsession)). With a type field
+and conditionals (alternative A in 4.2), the table above would be spread over four `switch`
+statements in three layers: in `ShowQuestion` (the view), in the HTTP route (reading the input), in
+`Question` (measuring) and in `AnswerQuestion` (the solution). `Question` would also carry nullable
+fields that make sense for only one type each (options, spellings, words). A fourth type would
+change all four places, and a forgotten `case` would only show up at runtime. The Match, however,
+does not care about any of this: to count the score it only needs to know how good an answer was.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** [_Strategy_](https://refactoring.guru/design-patterns/strategy) (GoF), as
+decided in 4.2.3. Refactoring.guru names two situations for it, and both match the problem:
+
+- "Use the Strategy when you have a lot of similar classes that only differ in the way they execute
+  some behavior." The three types run the same steps (the rows of the table), but each runs them in
+  its own way (the columns).
+- "Use the pattern when your class has a massive conditional statement". These are the four
+  `switch` statements of alternative A.
+
+Refactoring.guru's example is a navigator app: each routing algorithm (road, walking, public
+transport) gets its own class behind one interface instead of making the navigator class bigger with
+every new algorithm. Here, each column of the table becomes a class behind the interface
+`QuestionType`, and each row becomes one of its methods. The **context** is `Question`: it has exactly one type and
+delegates to it. It keeps what all types share: the text, the category and the time rule (no
+answer or a late one is worth nothing). The Match does not see the type at all: it passes the
+player's answer to the question and stores it with the accuracy that comes back, whatever the type.
+
+Each type has a `kind`, its name (`"MULTIPLE_CHOICE"`, `"TEXT_ENTRY"`, `"WORD_ORDER"`). The
+answers themselves are small value objects that carry the same `kind` as a tag, e.g.
+`{kind: "TEXT_ENTRY", text}`, so an answer says which type it belongs to. Section 5.6 explains why
+they are value objects.
+
+The client does not send the type: it sends only the fields, e.g. `{optionId}`, because the
+question already knows its type. The type of the question reads the fields and adds the tag
+(`readAnswer`). Tagged, the answer is stored in `PlayerAnswer` and returned to the client as
+`given` and `solution`, so the feedback view can tell the types apart by `kind`, like question
+views.
+
+Each type defines its answer and view next to it, and the strategy is generic over both:
+`MultipleChoice implements QuestionType<ChosenOption, MultipleChoiceView>` only ever gets a
+`ChosenOption`, so no type has to ask which answer it was given. That check is done once, by the
+context: `Question.accuracy` compares the answer's `kind` with its own type's `kind` (HTTP 409 if
+they differ) before it delegates. Each type does two things with its answer:
+
+1. `readAnswer` reads the fields from the request (e.g. `text` is a string of at most 200 characters).
+   The HTTP route only checks that there is an answer and does not know any type, so a new type does
+   not add a `case` there (no [_Switch Statements_](https://refactoring.guru/smells/switch-statements) smell). A field that cannot be read is
+   `DomainError("INVALID")`, HTTP 400.
+2. `accuracy` checks that the answer fits the question (the option belongs to it, the words are
+   exactly its tiles; HTTP 409 otherwise) and measures it. Only the type knows the question's data.
+
+**Mapping to the implementation.**
+
+| Pattern role        | Concrete implementation                                                                                                                                                                                                                                          | Explanation                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Strategy            | [`QuestionType<TAnswer, TView>`](../apps/api/src/domain/catalog/question-type/question-type.ts#L11-L21)                                                                                                                                                          | One member per row of the table.                                   |
+| Concrete strategies | [`MultipleChoice`](../apps/api/src/domain/catalog/question-type/multiple-choice.ts#L13-L53), [`TextEntry`](../apps/api/src/domain/catalog/question-type/text-entry.ts#L11-L93), [`WordOrder`](../apps/api/src/domain/catalog/question-type/word-order.ts#L7-L53) | One per column. Each validates its own data in the constructor.    |
+| Context             | [`Question`](../apps/api/src/domain/catalog/question.ts#L15): field `type`, [`readAnswer`](../apps/api/src/domain/catalog/question.ts#L28-L32), [`accuracy`](../apps/api/src/domain/catalog/question.ts#L34-L41)                                                 | Checks the answer's `kind`, delegates, then applies the time rule. |
+
+**Illustration:**
+
+```mermaid
+classDiagram
+  direction LR
+  class Question {
+    +type: QuestionType
+    +readAnswer(input) Answer
+    +accuracy(answer, timeNeededMs) number
+  }
+  class QuestionType~TAnswer, TView~ {
+    <<interface>>
+    +kind
+    +timeLimitMs
+    +view() TView
+    +readAnswer(fields) TAnswer
+    +solution() TAnswer
+    +accuracy(answer: TAnswer) number
+  }
+  class Match {
+    +answer(playerId, question, answer, now) PlayerAnswer
+  }
+  Question *--> QuestionType : delegates
+  QuestionType <|.. MultipleChoice
+  QuestionType <|.. TextEntry
+  QuestionType <|.. WordOrder
+  Match ..> Question : accuracy
+```
+
+#### Consequences and alternatives
+
+- **+** A new type (e.g. listening) is one file (class, answer and view), one entry in
+  `AnyQuestionType`, its mapping entry and its client view. The Match, its events and the use cases
+  do not change.
+- **+** The rules of one type are in one class and can be tested without a match.
+- **−** The client still needs one input and one feedback view per type (accepted in 4.2.3).
+- **−** The mapping in `QuestionTypeType` has to know every question type, like the one for badge
+  conditions. Loading is checked by the compiler (a `Record` over all kinds), but saving is an
+  `instanceof` chain, so a type missing there only fails at runtime, the same weakness this section
+  holds against alternative A.
+- **−** A new type needs a new answer, so the types and the answers form two parallel sets, as in
+  [_Parallel Inheritance Hierarchies_](https://refactoring.guru/smells/parallel-inheritance-hierarchies).
+  The pairing is essential, because the types take differently shaped data (an option, a text,
+  words), so the smell stays, but it is contained: each answer is in the same file as its type,
+  bound to it as the type parameter `TAnswer` and tagged with the type's own `kind`
+  (`MultipleChoice["kind"]`), and the union `Answer` is derived from `AnyQuestionType`. A type
+  without a matching answer does not compile. Fowler's refactoring (move methods and fields until
+  one hierarchy disappears) does not apply, because the answers have no methods to move.
+
+_Alternatives:_ see 4.2.1. A type field with `switch`es (A) or subclasses of `Question` (C).
+
+_Further patterns, considered and rejected because they would not solve a problem here:_
+
+- **Factory Method** (a creator class per type that builds the answer). `readAnswer` already is an
+  operation of the strategy, and the answer is a plain value without behaviour, so there is no
+  product hierarchy for a creator to choose from. A separate creator would decouple nothing.
+- **Template Method** (a shared `evaluate` frame in an abstract base class). The only shared
+  steps are "no answer" and "too late", which is the time rule `Question` already owns.
+- **Chain of Responsibility for typed answers.** The check would be a chain of handlers that
+  accept, reject or pass on (exact, normalized, one typo). The rules are fixed and are not
+  configured per question, and once the word-by-word comparison makes wrong articles fail by
+  itself, no handler has to stop the chain. One method of about 20 lines does the same.
+
+### 5.6 Answers as Value Objects
+
+#### Problem in context
+
+Before, an answer was the
+[`optionId`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/match/player-answer.ts#L6)
+of the chosen
+[`AnswerOption`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/catalog/answer-option.ts#L1-L7)
+(commit `ffe3868`). Text entry and word order have no
+option to point to, so the answer needs a type of its own. Three questions decide its shape:
+
+1. **Does it need an identity?** Two players who type "die Rechnug" gave the same answer. Nobody
+   ever asks _which_ answer it was: no use case looks one up, changes it or points to it. It only
+   exists inside a `PlayerAnswer` of the `Match` aggregate.
+2. **Can it be shared safely?** In one request the same object goes from `readAnswer` through
+   `Match.answer` and `Question.accuracy` into `PlayerAnswer.given` and back to the client.
+   `PlayerAnswer` relies on _the stored accuracy is the accuracy of the stored answer_. If any of
+   these places changed the answer after it was measured, nothing would notice.
+3. **How is it stored?** As loose fields on `PlayerAnswer` (`optionId?`, `text?`, `words?`), most
+   would be empty and nothing would say which belong together.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** [_Value Object_](https://martinfowler.com/bliki/ValueObject.html) (Evans,
+_Domain-Driven Design_, 2003, ch. 5; course excerpt "9.2 Domain-Driven Design", p. 44–50): "An
+object that represents a descriptive aspect of the domain with no conceptual identity is called a
+VALUE OBJECT." Each of Evans' rules answers one question:
+
+- **No identity** (1): "Don't give it any identity and avoid the design complexities necessary to
+  maintain ENTITIES." `Answer` has no id and it is only an attribute of the `PlayerAnswer` it
+  belongs to.
+- **Immutable** (2): "In order for an object to be shared safely, it must be immutable." All fields
+  are `readonly`, so every place uses the same object without copying and `accuracy` always
+  belongs to `given`.
+- **A conceptual whole** (3): "The attributes that make up a VALUE OBJECT should form a conceptual
+  whole." The `kind` tag and the fields form one answer, e.g. `{kind: "WORD_ORDER", words}`, so
+  `PlayerAnswer` has one attribute `given` instead of three nullable ones. It is stored "in the
+  table of the ENTITY that owns it": as JSON inside the match row, with no table and no id column.
+
+**Deviations from Evans.** Evans says to "give it related functionality". `Answer` has none, because
+reading, measuring and revealing an answer all need the question's data, so they belong to the type
+(5.5). An `Answer` is therefore a plain `readonly` type, not a class, which the client and the JSON
+column use as it is. TypeScript cannot stop code from writing an answer as a literal, but input from
+the client only enters the domain through `readAnswer`, which checks it. Answers loaded from the
+database are not checked again, because only `readAnswer` wrote them.
+
+**Mapping to the implementation.**
+
+| Pattern role  | Concrete implementation                                                                                                                                                                                                                                                                                                    | Explanation                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Value Object  | [`Answer`](../apps/api/src/domain/catalog/question-type/answer.ts#L5): [`ChosenOption`](../apps/api/src/domain/catalog/question-type/multiple-choice.ts#L7), [`TypedText`](../apps/api/src/domain/catalog/question-type/text-entry.ts#L8), [`OrderedWords`](../apps/api/src/domain/catalog/question-type/word-order.ts#L4) | No id, all fields `readonly`, `kind` and fields in one object.                                                                          |
+| Owning entity | [`PlayerAnswer`](../apps/api/src/domain/match/player-answer.ts#L5-L13), attribute [`given`](../apps/api/src/domain/match/player-answer.ts#L9); stored by [`PlayerAnswerSchema.given`](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L13)                                                              | Identified by player and question ([`Round.hasAnswered`](../apps/api/src/domain/match/round.ts#L49-L51)). It stores the answer as JSON. |
+
+**Illustration:**
+
+```mermaid
+classDiagram
+  direction LR
+  class PlayerAnswer {
+    +given: Answer | null
+    +accuracy: number
+  }
+  class Answer {
+    <<union, value object>>
+  }
+  class ChosenOption {
+    +kind = "MULTIPLE_CHOICE"
+    +optionId: string
+  }
+  class TypedText {
+    +kind = "TEXT_ENTRY"
+    +text: string
+  }
+  class OrderedWords {
+    +kind = "WORD_ORDER"
+    +words: string[]
+  }
+  Match *-- PlayerAnswer : via Round
+  PlayerAnswer *-- Answer : given
+  Answer <|-- ChosenOption
+  Answer <|-- TypedText
+  Answer <|-- OrderedWords
+  QuestionType ..> Answer : reads and measures
+```
+
+#### Consequences and alternatives
+
+- **+** No id, table or lifecycle for something nobody looks up: storing the match stores its answers.
+- **+** One object flows from `readAnswer` to the response, and the stored accuracy always belongs to
+  the stored answer.
+- **+** Plain JSON: API, client and database use it without mapping.
+- **−** Immutability is only checked by the compiler (`readonly`), not at runtime.
+- **−** Answer logic is not in the answer but in the types.
+
+_Alternatives:_
+
+- **Answer as an entity** (own table and id). Evans: attaching identity to objects that do not need
+  it can "add analytical work, and muddle the model by making all objects look the same."
+- **Loose fields on `PlayerAnswer`.** The [_Primitive Obsession_](https://refactoring.guru/smells/primitive-obsession)
+  from before, extended to three types.
+- **Answer classes with behaviour.** An answer cannot measure itself without the question's data
+  (see the deviations above).
 
 ## 6. Existing code smells and possible refactorings
 

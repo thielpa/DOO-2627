@@ -9,9 +9,10 @@ export const PlayerAnswerSchema = privateStateSchema(PlayerAnswer, {
   properties: {
     playerId: { type: "string" },
     questionId: { type: "string" },
-    optionId: { type: "string", nullable: true },
+    // Answer is plain data, so it needs no custom type.
+    given: { type: "json", nullable: true },
     timeNeededMs: { type: "integer" },
-    isCorrect: { type: "boolean" },
+    accuracy: { type: "double" },
   },
 });
 

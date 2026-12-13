@@ -3,16 +3,31 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { CorrectAnswersQuest, PlayMatchesQuest, WinMatchesQuest } from "../../../src/domain";
 import { MikroOrmDailyQuestRepository } from "../../../src/infrastructure/persistence/repositories/gamification/mikro-orm-daily-quest.repository";
 import {
-  DailyQuestRecord,
+  type DailyQuestRecord,
   DailyQuestSchema,
 } from "../../../src/infrastructure/persistence/schemas/gamification/daily-quest.schema";
 
 describe("MikroOrmDailyQuestRepository", () => {
   it("loads persisted records as their concrete quest classes", async () => {
     const records = [
-      { id: "q1", playerId: "p1", validOn: new Date("2026-03-10T00:00:00Z"), questType: "PLAY_MATCHES" },
-      { id: "q2", playerId: "p1", validOn: new Date("2026-03-10T00:00:00Z"), questType: "WIN_MATCHES" },
-      { id: "q3", playerId: "p1", validOn: new Date("2026-03-10T00:00:00Z"), questType: "CORRECT_ANSWERS" },
+      {
+        id: "q1",
+        playerId: "p1",
+        validOn: new Date("2026-03-10T00:00:00Z"),
+        questType: "PLAY_MATCHES",
+      },
+      {
+        id: "q2",
+        playerId: "p1",
+        validOn: new Date("2026-03-10T00:00:00Z"),
+        questType: "WIN_MATCHES",
+      },
+      {
+        id: "q3",
+        playerId: "p1",
+        validOn: new Date("2026-03-10T00:00:00Z"),
+        questType: "CORRECT_ANSWERS",
+      },
     ];
     let query: unknown;
     const em = {

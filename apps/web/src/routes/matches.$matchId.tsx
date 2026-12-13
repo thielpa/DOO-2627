@@ -81,7 +81,7 @@ function MatchPage() {
         onStart={start}
         onNext={clearFeedback}
         onChooseCategory={(categoryId) => chooseCategory.mutate(categoryId)}
-        onAnswer={(q, optionId, position) => answer.mutate({ question: q, optionId, position })}
+        onAnswer={(q, given, position) => answer.mutate({ question: q, given, position })}
       />
 
       {areResultsVisible && <RoundOverview rounds={view.rounds} />}

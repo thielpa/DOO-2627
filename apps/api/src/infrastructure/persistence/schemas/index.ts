@@ -8,14 +8,13 @@ import { ScoreSchema } from "./gamification/score.schema";
 import { LobbySchema } from "./lobby.schema";
 import { MatchSchema, PlayerAnswerSchema, RoundSchema } from "./match.schema";
 import { PlayerSchema } from "./player.schema";
-import { AnswerOptionSchema, QuestionSchema } from "./question.schema";
+import { QuestionSchema } from "./question.schema";
 import { SessionSchema } from "./session.schema";
 
 // Register an EntitySchema here for every domain class that gets persisted.
 // The mapping lives in this layer so the domain classes stay free of ORM code.
 export const schemas: EntitySchema[] = [
   CategorySchema,
-  AnswerOptionSchema,
   QuestionSchema,
   LobbySchema,
   PlayerSchema,

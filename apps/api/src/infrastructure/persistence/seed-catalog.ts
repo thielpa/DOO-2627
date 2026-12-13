@@ -1,12 +1,34 @@
-export type Entry = [question: string, correct: string, ...wrong: [string, string, string]];
+export type MultipleChoiceSeed = [
+  question: string,
+  correct: string,
+  ...wrong: [string, string, string],
+];
+
+export interface TextEntrySeed {
+  text: string;
+  accepted: [string, ...string[]];
+}
+
+export interface WordOrderSeed {
+  text: string;
+  sentence: string;
+}
+
+export interface CatalogCategory {
+  id: string;
+  name: string;
+  multipleChoice: MultipleChoiceSeed[];
+  textEntry: TextEntrySeed[];
+  wordOrder: WordOrderSeed[];
+}
 
 // Starter catalog for learners of German: sentences, grammar and idioms
 // TODO: Replace by better structure way of importing them.
-export const catalog: { id: string; name: string; entries: Entry[] }[] = [
+export const catalog: CatalogCategory[] = [
   {
     id: "food",
     name: "Food & Drink",
-    entries: [
+    multipleChoice: [
       [
         'Translate: "Ich hätte gern ein Glas Wasser ohne Kohlensäure."',
         "I'd like a glass of still water.",
@@ -74,11 +96,23 @@ export const catalog: { id: string; name: string; entries: Entry[] }[] = [
       ],
       ['Complete: "Wir haben keine Milch ___."', "mehr", "noch", "nicht", "schon"],
     ],
+    textEntry: [
+      { text: 'Translate with the article: "the bill"', accepted: ["die Rechnung"] },
+      { text: 'Translate with the article: "the cheese"', accepted: ["der Käse"] },
+      { text: 'Translate with the article: "the breakfast"', accepted: ["das Frühstück"] },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "I would like a coffee."', sentence: "Ich hätte gern einen Kaffee" },
+      {
+        text: 'Put in order: "We are eating in the restaurant tonight."',
+        sentence: "Wir essen heute Abend im Restaurant",
+      },
+    ],
   },
   {
     id: "travel",
     name: "Travel",
-    entries: [
+    multipleChoice: [
       ['Complete: "Wir fahren morgen ___ Berlin."', "nach", "zu", "in", "bei"],
       [
         'Complete: "Ich habe meinen Koffer im Hotel ___."',
@@ -140,11 +174,23 @@ export const catalog: { id: string; name: string; entries: Entry[] }[] = [
       ],
       ['Complete: "Im Sommer fliegen wir ___ USA."', "in die", "nach", "zu den", "in den"],
     ],
+    textEntry: [
+      { text: 'Translate with the article: "the train station"', accepted: ["der Bahnhof"] },
+      {
+        text: 'Translate with the article: "the ticket"',
+        accepted: ["die Fahrkarte", "das Ticket"],
+      },
+      { text: 'Translate with the article: "the airport"', accepted: ["der Flughafen"] },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "When does the train leave?"', sentence: "Wann fährt der Zug ab" },
+      { text: 'Put in order: "I am looking for the hotel."', sentence: "Ich suche das Hotel" },
+    ],
   },
   {
     id: "everyday",
     name: "Everyday Life",
-    entries: [
+    multipleChoice: [
       [
         'Which reply fits "Wie geht es Ihnen?" in a formal situation?',
         "Danke, gut. Und Ihnen?",
@@ -217,6 +263,18 @@ export const catalog: { id: string; name: string; entries: Entry[] }[] = [
         "verlieren",
         "verlort",
       ],
+    ],
+    textEntry: [
+      { text: 'Translate with the article: "the key"', accepted: ["der Schlüssel"] },
+      { text: 'Translate with the article: "the weekend"', accepted: ["das Wochenende"] },
+      {
+        text: 'Translate: "thank you very much"',
+        accepted: ["vielen Dank", "danke schön", "danke sehr"],
+      },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "I get up at seven."', sentence: "Ich stehe um sieben Uhr auf" },
+      { text: 'Put in order: "Tomorrow I have no time."', sentence: "Morgen habe ich keine Zeit" },
     ],
   },
 ];

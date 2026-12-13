@@ -20,6 +20,9 @@ export const DailyQuestSchema = new EntitySchema<DailyQuestRecord>({
     questType: { type: "string", fieldName: "quest_type", length: 32 },
   },
   uniques: [
-    { name: "daily_quest_player_date_type_unique", properties: ["playerId", "validOn", "questType"] },
+    {
+      name: "daily_quest_player_date_type_unique",
+      properties: ["playerId", "validOn", "questType"],
+    },
   ],
 });

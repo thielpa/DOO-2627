@@ -1,11 +1,10 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { DailyQuest, DailyQuestRepository } from "../../../../domain";
+import { CorrectAnswersQuest, PlayMatchesQuest, WinMatchesQuest } from "../../../../domain";
 import {
-  CorrectAnswersQuest,
-  PlayMatchesQuest,
-  WinMatchesQuest,
-} from "../../../../domain";
-import { DailyQuestRecord, type DailyQuestKind } from "../../schemas/gamification/daily-quest.schema";
+  type DailyQuestKind,
+  DailyQuestRecord,
+} from "../../schemas/gamification/daily-quest.schema";
 
 export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
   constructor(private readonly em: EntityManager) {}
