@@ -81,7 +81,7 @@ export class DailyQuest implements Reward {
     return new DailyQuest(id, questType, validOn);
   }
 
-  /** Template Method: first scope the match to this UTC day, then measure its reward counts. */
+  /** Whether the finished match occurred on this quest's UTC calendar day. */
   appliesTo(match: FinishedMatch): boolean {
     if (!Number.isFinite(match.finishedAt.getTime())) {
       throw new DomainError("CONFLICT", "Finished match time must be a valid date");
