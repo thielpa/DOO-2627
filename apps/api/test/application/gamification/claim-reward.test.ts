@@ -10,7 +10,7 @@ import {
   type RewardProgressRepository,
   type Score,
 } from "../../../src/domain";
-import { WinMatchesQuest } from "../../../src/domain/gamification/quest/win-matches-quest";
+import { DailyQuest } from "../../../src/domain/gamification/quest/daily-quest";
 
 const now = new Date("2026-03-10T20:00:00.000Z");
 const playerId = "00000000-0000-4000-8000-000000000001";
@@ -21,7 +21,11 @@ function cloneProgress(progress: RewardProgress): RewardProgress {
 }
 
 function setUp({ completed = true, failScoreSave = false } = {}) {
-  const quest = WinMatchesQuest.create("00000000-0000-4000-8000-000000000101", "2026-03-10");
+  const quest = DailyQuest.create(
+    "00000000-0000-4000-8000-000000000101",
+    "WIN_MATCHES",
+    "2026-03-10",
+  );
   const progress = RewardProgress.start("progress-1", playerId, quest.id);
   if (completed) {
     progress.evaluate(

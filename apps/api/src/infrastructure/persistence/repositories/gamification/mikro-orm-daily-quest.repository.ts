@@ -1,11 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { UtcDay, type DailyQuest, type DailyQuestRepository } from "../../../../domain";
-import {
-  CorrectAnswersQuest,
-  PlayMatchesQuest,
-  WinMatchesQuest,
-} from "../../../../domain";
-import { DailyQuestRecord, type DailyQuestKind } from "../../schemas/gamification/daily-quest.schema";
+import { DailyQuest, UtcDay, type DailyQuestRepository } from "../../../../domain";
+import { DailyQuestRecord } from "../../schemas/gamification/daily-quest.schema";
 
 export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
   constructor(private readonly em: EntityManager) {}
@@ -53,10 +48,5 @@ function dateFromUtcDay(validOn: string): Date {
 
 function toDomain(record: DailyQuestRecord): DailyQuest {
   const validOn = UtcDay.fromInstant(record.validOn).toString();
-  const createByType: Record<DailyQuestKind, (id: string, date: string) => DailyQuest> = {
-    PLAY_MATCHES: PlayMatchesQuest.create,
-    WIN_MATCHES: WinMatchesQuest.create,
-    CORRECT_ANSWERS: CorrectAnswersQuest.create,
-  };
-  return createByType[record.questType](record.id, validOn);
+  return DailyQuest.create(record.id, record.questType, validOn);
 }

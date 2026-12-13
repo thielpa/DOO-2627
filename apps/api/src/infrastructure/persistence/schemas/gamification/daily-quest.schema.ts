@@ -1,6 +1,5 @@
 import { EntitySchema } from "@mikro-orm/core";
-
-export type DailyQuestKind = "PLAY_MATCHES" | "WIN_MATCHES" | "CORRECT_ANSWERS";
+import type { DailyQuestKind } from "../../../../domain/gamification/quest/daily-quest";
 
 /** Persistence row joining one player's daily quest instance to its owner and UTC date. */
 export class DailyQuestRecord {
