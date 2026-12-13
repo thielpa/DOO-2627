@@ -1057,17 +1057,18 @@ Two deviations from the refactoring.guru mechanics, both covered by GoF's notes 
 
 ### 6.4 Duplicated Code — Friend Challenge response validation
 
-**Location and evidence.** Before the refactoring, both response use cases checked the challenge
-status and invited Player in the application layer. The
-[original acceptance use case](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/application/accept-friend-challenge.ts#L28-L38)
+**Location and evidence.** The commit immediately before the refactoring was
+[`41ef2521a1fc323f806a42c8eb7d401d15193243`](https://github.com/thielpa/DOO-2627/commit/41ef2521a1fc323f806a42c8eb7d401d15193243),
+the parent of `72c29bc`. In that version, both response use cases repeated the same two checks
+after loading the challenge: its status had to be `PENDING`, and the acting player had to match
+`challenge.challengedPlayerId`. The original checks are pinned to their exact lines in
+[accept](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/accept-friend-challenge.ts#L30-L34)
 and
-[decline use case](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/application/decline-friend-challenge.ts#L15-L24)
-each checked `challenge.status === "PENDING"` and compared the acting player with
-`challenge.challengedPlayerId`; `AcceptFriendChallenge` and `DeclineFriendChallenge` repeated those
-checks. The aggregate's `respond` checked pending state and timestamp validity, but its original
-signature did not receive the responder ID. Thus pending-state validation existed in both layers,
-and invited-player authorization was duplicated across the two use cases rather than protected by
-the aggregate that owns the challenge lifecycle.
+[decline](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/decline-friend-challenge.ts#L17-L21).
+This was **Duplicated Code**: the same response eligibility rules were implemented separately in
+two use cases, so a change to one could leave the other with different behavior. The aggregate's
+original `respond` checked pending state and timestamp validity, but its signature did not receive
+the responder ID. It therefore could not enforce invited-player authorization itself.
 
 The response invariant now belongs to the aggregate:
 
