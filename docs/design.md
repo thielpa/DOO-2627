@@ -58,8 +58,9 @@ The policies on the board connect the contexts and describe the rules of a match
 The model has one package per bounded context from 2.1, plus a **Catalog** package for the
 questions, which several contexts read.
 
-- **Account / Profile:** a **Player** has a username, email and country, learns **Language**s and
-  has friends. It can calculate its total score and invite other players.
+- **Account / Profile:** a **Player** has a username, credential hash and active **Language**. The
+  active language is part of the domain model and is used by matchmaking and question selection.
+  The Player can calculate its total score and invite other players.
 - **Matchmaking:** a **Lobby** holds the chosen game mode (`SOLO_RANDOM`, `SOLO_FRIEND`, `TEAMS`,
   `TOURNAMENT`), the play mode (`TURN_BASED`, `REAL_TIME`) and its status (`SEARCHING`, `READY`,
   `STARTED`). A **MatchInvitation** is a `CHALLENGE` (1vs1) or `TEAM` invitation. A **Team** groups
@@ -70,11 +71,11 @@ questions, which several contexts read.
   its question was shown. A **PlayerAnswer** records the time a player needed and whether the
   answer was correct. A **PlayerConnection** tracks whether a player is online in a real-time
   match.
-- **Catalog:** a **Category** contains **Question**s. A question has a text, difficulty and time
-  limit, and exactly four **AnswerOption**s, one of them correct.
-- **Gamification:** a **Score** records the points of a player in a match. **Reward** is
-  abstract, with the subclasses **Badge** and **DailyQuest**. **RewardProgress** tracks a player's
-  progress towards a reward.
+- **Catalog:** a **Category** and its **Question**s each have a language. A question has text,
+  difficulty and time limit, and exactly four **AnswerOption**s, one of them correct. Matches and
+  lobbies also carry a language so matchmaking and question selection stay within it.
+- **Gamification:** a **Score** records a player's points. **Reward** is an interface implemented
+  by **Badge** and **DailyQuest**. **RewardProgress** tracks a player's progress towards a reward.
 - **Social:** a **FriendRequest** has a status and an expiry date; a **SocialShare** records
   results shared on another platform.
 
@@ -84,8 +85,8 @@ questions, which several contexts read.
   through the match, so it can enforce whose turn it is and the deadline.
 - **`Catalog` as its own package.** Questions and categories are read by the match, but they are
   maintained independently of any match.
-- **`Reward` is abstract.** `Badge` and `DailyQuest` share name, description and condition; only
-  their specific attributes differ.
+- **`Reward` is an interface.** `Badge` and `DailyQuest` share reward behavior while keeping
+  their type-specific data and progress rules.
 - **`RewardProgress` as a separate class.** It sits between `Player` and `Reward` and tracks
   progress and claiming without changing either class.
 - **`MatchInvitation` separate from `FriendRequest`.** Game invitations and friend requests have
@@ -450,24 +451,25 @@ This is _Duplicated Code_ (Fowler, _Refactoring_, ch. 3): the same knowledge wri
 
 **Pattern and rationale.** [_Specification_](https://martinfowler.com/apsupp/spec.pdfs):
 the rule becomes an object of its own with `isSatisfiedBy(candidate)`. It can be used to check one
-object and to select objects from a repository. The rule is now written only in `OverdueMatch`.
-The match checks itself with it, the in-memory repository filters with it, and the database
-repository turns its criteria (`state`, `now`) into the query. The repository method takes the
-specification instead of a date, so the rule a caller selects by is visible in its signature.
-There is only one specification so far, so there is no general `Specification<T>` interface yet.
-It can be added when the next rule (see "Remaining" below) becomes a specification.
+object and to select objects from a repository. `OverdueMatch` represents the overdue rule; the
+match and in-memory repository evaluate `isSatisfiedBy`, while the MikroORM repository translates
+the specification's criteria (`state`, `now`) into a database query. The repository method takes
+the specification instead of a date, so the rule a caller selects by is visible in its signature.
+The matchmaking and catalog selection rules are also represented by specifications (see 6.1).
+These specifications have separate, typed contracts rather than one general `Specification<T>`
+interface.
 
 **Mapping to the implementation.**
 
 | Pattern role                | Concrete implementation                                                                                                                      | Explanation                                                                                                                                                                                                        |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Specification               | [`OverdueMatch`](../apps/api/src/domain/match/overdue-match.ts#L11-L25)                                                                      | A value object holding the moment (`now`) and the required state (`StartedState`).                                                                                                                                 |
-| `isSatisfiedBy`             | [`OverdueMatch.isSatisfiedBy`](../apps/api/src/domain/match/overdue-match.ts#L18-L24)                                                        | The only place the rule is written.                                                                                                                                                                                |
+| `isSatisfiedBy`             | [`OverdueMatch.isSatisfiedBy`](../apps/api/src/domain/match/overdue-match.ts#L18-L24)                                                        | The domain predicate for an individual match.                                                                                                                                                                      |
 | Candidate                   | [`Match`](../apps/api/src/domain/match/match.ts#L25) via its getters `status` and `turnDeadline`                                             |                                                                                                                                                                                                                    |
 | Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L126-L128)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L360)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L243)). |
 | Selection from a repository | [`MatchRepository.findIdsSatisfying`](../apps/api/src/domain/match/repositories.ts#L11)                                                      | Takes the specification instead of a date.                                                                                                                                                                         |
-| Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L117-L119)                                  | Uses `isSatisfiedBy` directly.                                                                                                                                                                                     |
-| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Builds `status = 'STARTED' AND turn_deadline <= now` from the specification's fields; `MatchStateType` (5.4) turns the state into its name. A `NULL` deadline never matches `<=`, which covers the null check.     |
+| Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L117-L119)                                  | Evaluates `isSatisfiedBy` directly.                                                                                                                                                                                |
+| Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Translates the specification's state and time criteria into `status = 'STARTED' AND turn_deadline <= now`; `MatchStateType` (5.4) turns the state into its name. A `NULL` deadline never matches `<=`.          |
 | Client                      | [`ExpireOverdueMatches`](../apps/api/src/application/expire-overdue-matches.ts#L15)                                                          | `findIdsSatisfying(new OverdueMatch(this.now()))`                                                                                                                                                                  |
 
 **Illustration:**
@@ -513,7 +515,8 @@ _Alternatives:_ documenting the SQL as a prefilter that may find too many but ne
 (the rule would still exist twice), and a contract test that runs the same cases against the
 Postgres repository and against the domain.
 
-_Remaining:_ three more rules are still written in several places (see 6.1).
+The related lobby and question selection rules were later extracted as domain specifications;
+section 6.1 describes that refactoring.
 
 ### 5.2 Strategy Pattern for changing calculation of scores
 
@@ -805,12 +808,42 @@ _Alternatives:_
   compiler then reports a forgotten case as well, without new classes. The rules stay sorted by
   method instead of by status, so the rules of one status are still spread over `Match`. Also this would not fix the code smell `Switch Statements`.
 
+### 5.5 Value Object for UTC calendar days
+
+Daily quest applicability is based on the UTC calendar date of a finished match, not on an
+arbitrary instant or the server's local date. [`UtcDay`](../apps/api/src/domain/shared/utc-day.ts)
+is an immutable value object that parses strict `YYYY-MM-DD` dates, derives a day from an instant,
+and checks whether an instant falls within that day. `DailyQuest` uses it to keep date-boundary
+logic out of quest and persistence callers. The database continues to map the date as PostgreSQL
+`DATE`; the adapter converts it at that boundary.
+
+### 5.6 Decorator for transaction policy
+
+Use cases need transactions, while transaction boundaries belong to application composition rather
+than being repeated inside every use case. [`Transactional`](../apps/api/src/application/transactional.ts)
+wraps an executable use case and delegates its `execute` call inside the existing `Transaction`.
+The composition root applies it to selected use cases. `ExpireOverdueMatches` remains unwrapped:
+it deliberately opens one transaction per match, so an error for one match does not prevent other
+overdue matches from being processed.
+
 ## 6. Existing code smells and possible refactorings
 
-### 6.1 Duplicated Code — selection rules in the repository adapters
+### 6.1 Duplicated Code — selection rules in repository adapters
 
-**Location and evidence.** The selection rules are represented by domain specifications
-rather than being defined only in repository adapters:
+**Location and evidence.** Before the refactoring, each selection rule was expressed separately
+in the in-memory and MikroORM adapters. For example, `findOpenFor` checked searching status,
+mode and player membership in both adapters; `findSearchingBy` repeated the status and membership
+checks; and `pickRandom` repeated category, difficulty and excluded-question filtering. The
+[in-memory implementations before the refactoring](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L54-L65)
+and the
+[MikroORM lobby](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L35)
+and
+[question adapters](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22)
+show those parallel conditions. Adding language-aware selection made it necessary to keep the
+same business criteria aligned in both implementations. This was **Duplicated Code**: a change
+to a selection rule could update one adapter and leave the other with different behavior.
+
+**Specification refactoring.** The rules now have domain names and predicates:
 
 | Rule | Specification | Repository use |
 | ---- | ------------- | -------------- |
@@ -818,22 +851,24 @@ rather than being defined only in repository adapters:
 | Lobby "the player is searching": searching and contains the player | [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts) |
 | Question "fits the round": category, difficulty and language match, and question has not been used | [`QuestionFitsRound`](../apps/api/src/domain/catalog/question-fits-round.ts) | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts) |
 
-Each specification exposes `isSatisfiedBy`. The in-memory repositories use that predicate,
-while the MikroORM repositories translate the specification's criteria into database queries.
-The specifications have separate, typed contracts; no common `Specification<T>` abstraction
-was added.
+Each specification exposes `isSatisfiedBy`. The domain and in-memory repositories evaluate that
+predicate. The MikroORM repositories do not evaluate the in-memory predicate; they translate the
+specification's typed criteria into database queries. The contracts remain separate and typed; no
+common `Specification<T>` abstraction was added.
 
 **Design consequences.**
 
 - The domain names each selection rule, and callers see the rule in the repository method
   signature.
-- The in-memory and MikroORM adapters still represent the rule in different forms, so tests
-  cover both the predicate and its query translation.
+- Before extraction, the same criteria had to be changed in both adapters; leaving one unchanged
+  could make in-memory and persisted behavior disagree.
+- The database query must remain semantically equivalent to the domain predicate. The predicate
+  and query translation therefore still need separate verification.
 
-**Refactoring.** The rules were extracted into `OpenLobbyFor`, `SearchingLobbyOf`,
-and `QuestionFitsRound`, following the Specification pattern described in 5.1. The domain and
-in-memory repositories evaluate each specification with `isSatisfiedBy`; the MikroORM adapters
-translate the criteria into queries.
+**Refactoring.** `OpenLobbyFor`, `SearchingLobbyOf`, and `QuestionFitsRound` make the selection
+rules explicit at repository call sites. In-memory adapters use `isSatisfiedBy`; MikroORM adapters
+translate the criteria into queries. The latter translation remains a persistence responsibility,
+but the domain rule and its inputs are no longer implicit in two repository implementations.
 
 **Implementation status: implemented.**
 
@@ -874,9 +909,18 @@ Two deviations from the refactoring.guru mechanics, both covered by GoF's notes 
 
 ### 6.3 Feature Envy — the friend-challenge use cases
 
-**Location and evidence.** Before the refactoring, both response use cases checked the
-challenge status and invited Player themselves, while `FriendChallenge.respond` checked the
-pending status again. The response invariant now belongs to the aggregate:
+**Location and evidence.** Before the refactoring, both response use cases duplicated the
+pending-status and invited-player checks. The
+[original acceptance use case](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/accept-friend-challenge.ts#L26-L38)
+and
+[decline use case](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/decline-friend-challenge.ts#L13-L25)
+each checked that status was `PENDING` and the caller was the challenged Player before invoking
+the aggregate. At that point, [`FriendChallenge.respond`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/domain/matchmaking/friend-challenge.ts#L89-L101)
+checked pending status and timestamp validity, but did not check the responder. The same
+authorization rule therefore lived in two application use cases instead of being enforced by
+the aggregate that owns the challenge state.
+
+The response invariant now belongs to the aggregate:
 
 - [`FriendChallenge.accept(playerId, at)` and `decline(playerId, at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts)
   delegate to `respond`, which checks that the challenge is pending, the caller is the invited
@@ -889,9 +933,9 @@ pending status again. The response invariant now belongs to the aggregate:
   `FriendChallenge.create` to reject self-challenges, avoiding a second check.
 
 This was [_Feature Envy_](https://refactoring.guru/smells/feature-envy) in the response use
-cases: they made decisions using challenge data. The repeated pending check was also
-[_Duplicate Code_](https://refactoring.guru/smells/duplicate-code), making changes to response
-rules a potential [_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery).
+cases: they made decisions using challenge state and participant data. The repeated checks were
+also [_Duplicated Code_](https://refactoring.guru/smells/duplicate-code), making changes to
+response rules a potential [_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery).
 
 **Design consequences.**
 
@@ -906,6 +950,43 @@ check still precedes responder authorization, preserving error precedence. Self-
 validation is performed by `FriendChallenge.create`.
 
 **Implementation status: implemented.**
+
+### 6.4 Shotgun Surgery — Daily Quest definitions
+
+**Location and evidence.** Daily Quest properties such as display name, target, reward points and
+the progress counter belong together in
+[`DAILY_QUEST_DEFINITIONS`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L9-L39).
+[`DailyQuest`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L49-L95) derives its
+behavior and display properties from the selected definition, and
+[`EnsureDailyQuests`](../apps/api/src/application/gamification/daily-quest/ensure-daily-quests.ts#L6-L31)
+uses the same list to create the daily set. The persistence adapter rebuilds the same aggregate
+from its stored quest type. Keeping type-specific values in separate subclass and factory
+registrations would require coordinated edits when a definition changes or is added.
+
+**Refactoring.** The three quest types are represented by entries in one definition list and a
+single `DailyQuest` aggregate, rather than separate subclasses and repeated registrations. The
+list centralizes the quest type, name, target, points and measurement counter while preserving
+the existing progress and claim lifecycle.
+
+**Implementation status: implemented.**
+
+### 6.5 Temporary Field — state-specific data in `Match` (deferred)
+
+**Location and evidence.** [`Match`](../apps/api/src/domain/match/match.ts#L31-L33) stores
+`_startedAt`, `_turnDeadline` and `_expiredBy` on the aggregate. Those values are meaningful at
+different stages of the match lifecycle, so they are candidates for the **Temporary Field** code
+smell: some state-specific data is present on the object outside the state where it is relevant.
+The current persistence mapping also stores these as columns on the Match entity
+([`match.schema.ts`](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L47-L53)),
+while `MatchStateType` reconstructs the state object from the status column.
+
+**Possible refactoring.** Move the state-specific data into the relevant state objects and update
+the persistence reconstruction accordingly. This was deferred because it crosses the Match
+aggregate and its ORM mapping: state-specific values would need a reliable persistence and
+rehydration representation, including the deadline query used by match expiry. The existing
+state refactoring can therefore remain in place without combining it with a persistence redesign.
+
+**Implementation status: deferred.**
 
 ## Deliverables Iteration 1
 
