@@ -152,6 +152,19 @@ describe("friend challenge use cases", () => {
     expect(await ctx.matches.forPlayer(challenger.id)).toHaveLength(1);
   });
 
+  it("starts an accepted friend match in the challenger's active language", async () => {
+    const ctx = setup();
+    await seedPlayers(ctx.players);
+    const englishChallenger = Player.create(challenger.id, challenger.username, "hash-a", "EN");
+    await ctx.players.save(englishChallenger);
+    const invitation = await ctx.invite.execute(englishChallenger.id, "bob");
+
+    const accepted = await ctx.accept.execute(invitation.id, challenged.id);
+    const createdMatch = await ctx.matches.byId(accepted.matchId);
+
+    expect(createdMatch?.language).toBe("EN");
+  });
+
   it("declines only by the challenged Player and prevents responding twice", async () => {
     const ctx = setup();
     await seedPlayers(ctx.players);

@@ -1,21 +1,22 @@
 import { type EntityManager, raw } from "@mikro-orm/postgresql";
-import { type Difficulty, Question, type QuestionRepository } from "../../../domain";
+import { Question, type QuestionFitsRound, type QuestionRepository } from "../../../domain";
 
 export class MikroOrmQuestionRepository implements QuestionRepository {
   constructor(private readonly em: EntityManager) {}
 
   pickRandom(
-    categoryId: string,
-    difficulty: Difficulty,
+    specification: QuestionFitsRound,
     count: number,
-    excludingIds: readonly string[],
   ): Promise<Question[]> {
     return this.em.find(
       Question,
       {
-        categoryId,
-        difficulty,
-        ...(excludingIds.length > 0 && { id: { $nin: [...excludingIds] } }),
+        categoryId: specification.categoryId,
+        difficulty: specification.difficulty,
+        language: specification.language,
+        ...(specification.excludedQuestionIds.length > 0 && {
+          id: { $nin: [...specification.excludedQuestionIds] },
+        }),
       },
       { orderBy: { [raw("random()")]: "asc" }, limit: count },
     );

@@ -30,6 +30,8 @@ export class AcceptFriendChallenge {
 
       const respondedAt = this.now();
       challenge.accept(playerId, respondedAt);
+      const challenger = await this.players.byId(challenge.challengerPlayerId);
+      if (!challenger) throw new DomainError("NOT_FOUND", "Challenge Player not found");
       const match = await createStartedMatch(
         this.matches,
         [challenge.challengerPlayerId, challenge.challengedPlayerId],
@@ -38,6 +40,7 @@ export class AcceptFriendChallenge {
         "FRIENDLY",
         respondedAt,
         this.turnTimeoutMs,
+        challenger.activeLanguage,
       );
       await this.challenges.save(challenge);
       return { challenge: await friendChallengeView(challenge, this.players), matchId: match.id };

@@ -5,6 +5,7 @@ import { Message } from "primereact/message";
 import { Tag } from "primereact/tag";
 import { DailyQuestCard } from "../components/gamification/daily-quest-card";
 import { FriendChallengePanel } from "../components/friend-challenges/friend-challenge-panel";
+import { LanguagePicker } from "../components/language-picker";
 import { MyMatches } from "../components/match/my-matches";
 import { api, unwrap } from "../lib/api";
 
@@ -43,6 +44,8 @@ function HomePage() {
           <Tag value={health.data.status} severity="success" />
         )}
       </p>
+
+      <LanguagePicker />
 
       <Button
         label="Play against a random player"

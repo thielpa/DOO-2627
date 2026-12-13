@@ -148,6 +148,51 @@ describe("matchmaking", () => {
   it("requires a player id", async () => {
     expect((await call(null, "POST", "/api/matchmaking/search")).status).toBe(401);
   });
+
+  it("does not pair players who are searching in different languages", async () => {
+    const bobId = await idOf(bob);
+    const changed = await call(bob, "PUT", "/api/me/language", { language: "EN" });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ language: "EN" });
+    expect(await json(call(bob, "GET", "/api/me/language"))).toEqual({ language: "EN" });
+
+    const aliceSearch = await json<SearchResult>(call(alice, "POST", "/api/matchmaking/search"));
+    const bobSearch = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
+
+    expect(aliceSearch.status).toBe("searching");
+    expect(bobSearch.status).toBe("searching");
+    expect(await json<MatchSummary[]>(call(alice, "GET", "/api/matches"))).toEqual([]);
+    expect(await json<MatchSummary[]>(call(bob, "GET", "/api/matches"))).toEqual([]);
+    expect(await useCases.getPlayerLanguage.execute(bobId)).toBe("EN");
+  });
+
+  it("updates a waiting lobby when its player changes language", async () => {
+    const waiting = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
+    expect(waiting.status).toBe("searching");
+
+    expect((await call(bob, "PUT", "/api/me/language", { language: "EN" })).status).toBe(200);
+    expect((await call(alice, "PUT", "/api/me/language", { language: "EN" })).status).toBe(200);
+
+    const result = await json<SearchResult>(call(alice, "POST", "/api/matchmaking/search"));
+    expect(result.status).toBe("matched");
+    if (result.status !== "matched") return;
+    expect((await matches.byId(result.matchId))?.language).toBe("EN");
+  });
+
+  it("uses the selected language for a match and its questions", async () => {
+    await call(alice, "PUT", "/api/me/language", { language: "EN" });
+    await call(bob, "PUT", "/api/me/language", { language: "EN" });
+    const matchId = await startMatch();
+    const view = await json<MatchView>(call(alice, "GET", `/api/matches/${matchId}`));
+
+    expect(view.language).toBe("EN");
+    expect(view.current?.categories?.every(({ id }) => id.startsWith("en-"))).toBe(true);
+    await call(alice, "POST", `/api/matches/${matchId}/category`, { categoryId: "en-food" });
+    const selected = await json<QuestionView>(
+      call(alice, "POST", `/api/matches/${matchId}/questions/next`),
+    );
+    expect(selected.id.startsWith("en-food-")).toBe(true);
+  });
 });
 
 describe("match", () => {
@@ -183,13 +228,16 @@ describe("match", () => {
     expect(list[0]).toMatchObject({ id: matchId, result: "LOST" });
 
     // The turn went back and forth: alice→bob (R1), bob→alice (R2), alice→bob (R3).
-    expect(events.map((e) => e.type)).toEqual([
+    expect(events.filter((event) => event.type !== "RewardCompleted").map((e) => e.type)).toEqual([
       "TurnPassed",
       "TurnPassed",
       "TurnPassed",
       "MatchCompleted",
     ]);
-    expect(events.at(-1)).toMatchObject({ matchId, winnerId: await idOf(alice) });
+    expect(events.filter((event) => event.type === "MatchCompleted").at(-1)).toMatchObject({
+      matchId,
+      winnerId: await idOf(alice),
+    });
 
     // EASY: 5 points per correct answer, plus the win bonus.
     const points = (player: string) => json(call(player, "GET", `/api/matches/${matchId}/points`));
@@ -407,7 +455,7 @@ describe("match expiry", () => {
       isYourTurn: false,
       turnDeadline: null,
     });
-    expect(events.at(-1)).toMatchObject({
+    expect(events.filter((event) => event.type === "MatchExpired").at(-1)).toMatchObject({
       type: "MatchExpired",
       missedByPlayerId: await idOf(bob),
       winnerId: await idOf(alice),

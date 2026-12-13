@@ -13,6 +13,7 @@ import type {
   Category,
   CategoryRepository,
   Difficulty,
+  Language,
   DailyQuest,
   DailyQuestRepository,
   FriendChallenge,
@@ -24,11 +25,13 @@ import type {
   Match,
   MatchEvent,
   MatchRepository,
+  OpenLobbyFor,
   OverdueMatch,
   Player,
   PlayerRepository,
   Question,
   QuestionRepository,
+  QuestionFitsRound,
   RewardProgress,
   RewardProgressRepository,
   RewardSource,
@@ -36,6 +39,7 @@ import type {
   ScoreRepository,
   Session,
   SessionRepository,
+  SearchingLobbyOf,
 } from "../../src/domain";
 import { DomainError } from "../../src/domain";
 import { InProcessEventDispatcher } from "../../src/infrastructure/events/in-process-event-dispatcher";
@@ -43,8 +47,8 @@ import { InProcessEventDispatcher } from "../../src/infrastructure/events/in-pro
 export class InMemoryCategoryRepository implements CategoryRepository {
   constructor(private readonly categories: Category[]) {}
 
-  async all() {
-    return [...this.categories];
+  async forLanguage(language: Language) {
+    return this.categories.filter((category) => category.language === language);
   }
 }
 
@@ -52,14 +56,11 @@ export class InMemoryQuestionRepository implements QuestionRepository {
   constructor(private readonly questions: Question[]) {}
 
   async pickRandom(
-    categoryId: string,
-    difficulty: Difficulty,
+    specification: QuestionFitsRound,
     count: number,
-    excludingIds: readonly string[],
   ) {
     return this.questions
-      .filter((q) => q.categoryId === categoryId && q.difficulty === difficulty)
-      .filter((q) => !excludingIds.includes(q.id))
+      .filter((question) => specification.isSatisfiedBy(question))
       .sort(() => Math.random() - 0.5)
       .slice(0, count);
   }
@@ -79,19 +80,15 @@ export class InMemoryLobbyRepository implements LobbyRepository {
     return this.lobbies.get(id) ?? null;
   }
 
-  async findOpenFor(mode: GameMode, excludingPlayerId: string) {
+  async findOpenFor(specification: OpenLobbyFor) {
     return (
-      [...this.lobbies.values()].find(
-        (l) => l.mode === mode && l.status === "SEARCHING" && !l.isParticipant(excludingPlayerId),
-      ) ?? null
+      [...this.lobbies.values()].find((lobby) => specification.isSatisfiedBy(lobby)) ?? null
     );
   }
 
-  async findSearchingBy(playerId: string) {
+  async findSearchingBy(specification: SearchingLobbyOf) {
     return (
-      [...this.lobbies.values()].find(
-        (l) => l.status === "SEARCHING" && l.isParticipant(playerId),
-      ) ?? null
+      [...this.lobbies.values()].find((lobby) => specification.isSatisfiedBy(lobby)) ?? null
     );
   }
 

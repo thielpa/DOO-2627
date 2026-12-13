@@ -4,6 +4,7 @@ import { LoadError } from "../components/load-error";
 import { MatchStage } from "../components/match/match-stage";
 import { DifficultyTag, MatchStatusTag, TurnTimeLeft } from "../components/match/match-status-tag";
 import { RoundOverview } from "../components/match/round-overview";
+import { LanguageTag } from "../components/match/language-tag";
 import { useMatchPlay } from "../lib/use-match-play";
 
 export const Route = createFileRoute("/matches/$matchId")({
@@ -59,6 +60,7 @@ function MatchPage() {
         {backLink}
         <span className="flex items-center gap-2">
           {view.isYourTurn && <TurnTimeLeft match={view} />}
+          <LanguageTag language={view.language} />
           <DifficultyTag difficulty={view.difficulty} />
           <MatchStatusTag match={view} />
         </span>

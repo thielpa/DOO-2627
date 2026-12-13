@@ -25,6 +25,9 @@ function stubApi(routes: Record<string, Handler>) {
     if ((init?.method ?? "GET") === "GET" && path === "/auth/me") {
       return Response.json({ id: "player-1", username: "alice" });
     }
+    if ((init?.method ?? "GET") === "GET" && path === "/api/me/language") {
+      return Response.json({ language: "DE" });
+    }
     if ((init?.method ?? "GET") === "GET" && path === "/api/matches") return Response.json([]);
     if ((init?.method ?? "GET") === "GET" && path === "/api/friend-challenges") {
       return Response.json({ incoming: [], outgoing: [] });
@@ -59,10 +62,25 @@ function renderAt(path: string, authenticated = true) {
   );
 }
 
+it("loads the player's language and persists a new selection", async () => {
+  const fetch = stubApi({ "PUT /api/me/language": () => ({ language: "EN" }) });
+  renderAt("/");
+
+  const picker = (await screen.findByLabelText("Practice language")) as HTMLSelectElement;
+  expect(picker.value).toBe("DE");
+  fireEvent.change(picker, { target: { value: "EN" } });
+
+  expect(await screen.findByText("Practice language updated.")).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([input, init]) =>
+    String(input).includes("/api/me/language") && init?.method === "PUT",
+  )).toBe(true);
+});
+
 const summary: MatchSummary = {
   id: "m1",
   status: "STARTED",
   difficulty: "MEDIUM",
+  language: "DE",
   startedAt: "2026-11-05T10:00:00.000Z",
   isYourTurn: true,
   turnDeadline: new Date(Date.now() + 5 * 60 * 60 * 1000 + 60_000).toISOString(),

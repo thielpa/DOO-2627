@@ -17,6 +17,7 @@ import { AcceptFriendChallenge } from "./accept-friend-challenge";
 import { AnswerQuestion } from "./answer-question";
 import { AuthenticatePlayer } from "./authenticate-player";
 import { ChooseCategory } from "./choose-category";
+import { ChooseLanguage } from "./choose-language";
 import { CreateSession } from "./create-session";
 import { DeclineFriendChallenge } from "./decline-friend-challenge";
 import type { EventDispatcher } from "./event-dispatcher";
@@ -29,6 +30,7 @@ import { createGamificationUseCases, type LeaderboardQuery } from "./gamificatio
 import { GetLobby } from "./get-lobby";
 import { GetMatchView } from "./get-match-view";
 import { GetPlayerIdentity } from "./get-player-identity";
+import { GetPlayerLanguage } from "./get-player-language";
 import { InvalidateSession } from "./invalidate-session";
 import { InviteFriend } from "./invite-friend";
 import { ListCategories } from "./list-categories";
@@ -41,6 +43,7 @@ import type { Transaction } from "./transaction";
 import { ValidateSession } from "./validate-session";
 
 export type { AcceptedFriendChallenge } from "./accept-friend-challenge";
+export { ChooseLanguage } from "./choose-language";
 export type { AnswerResult } from "./answer-question";
 export type { AuthenticatedPlayer, AuthenticatePlayerInput } from "./authenticate-player";
 export { AuthenticationError } from "./authenticate-player";
@@ -62,6 +65,7 @@ export type { MyDailyQuest, MyDailyQuestItem } from "./gamification/daily-quest/
 export type { ClaimRewardResult } from "./gamification/daily-quest/claim-reward";
 export { BadgeRewardSource } from "./gamification/badge/badge-reward-source";
 export type { LobbyView } from "./get-lobby";
+export { GetPlayerLanguage } from "./get-player-language";
 export type { CurrentRoundView, MatchView, RoundView } from "./get-match-view";
 export type { CategoryView } from "./list-categories";
 export type { FriendChallengeLists } from "./list-friend-challenges";
@@ -124,6 +128,8 @@ export function createUseCases(
   return {
     authenticatePlayer: new AuthenticatePlayer(players, passwordHasher),
     getPlayerIdentity: new GetPlayerIdentity(players),
+    getPlayerLanguage: new GetPlayerLanguage(players),
+    chooseLanguage: new ChooseLanguage(players, lobbies, transaction),
     createSession: new CreateSession(sessions, now),
     validateSession: new ValidateSession(sessions, now),
     invalidateSession: new InvalidateSession(sessions, now),
@@ -141,6 +147,7 @@ export function createUseCases(
     searchRandomOpponent: new SearchRandomOpponent(
       lobbies,
       matches,
+      players,
       transaction,
       now,
       turnTimeoutMs,

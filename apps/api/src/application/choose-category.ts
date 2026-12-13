@@ -1,6 +1,7 @@
 import {
   DomainError,
   type MatchRepository,
+  QuestionFitsRound,
   QUESTIONS_PER_ROUND,
   type QuestionRepository,
 } from "../domain";
@@ -23,10 +24,13 @@ export class ChooseCategory {
       match.assertCanChooseCategory(playerId, now);
 
       const questions = await this.questions.pickRandom(
-        categoryId,
-        match.difficulty,
+        new QuestionFitsRound(
+          categoryId,
+          match.difficulty,
+          match.language,
+          match.usedQuestionIds(),
+        ),
         QUESTIONS_PER_ROUND,
-        match.usedQuestionIds(),
       );
       if (questions.length < QUESTIONS_PER_ROUND) {
         throw new DomainError("NOT_FOUND", "Not enough questions in this category");

@@ -1,4 +1,4 @@
-import type { CategoryRepository } from "../domain";
+import type { CategoryRepository, Language } from "../domain";
 
 export interface CategoryView {
   id: string;
@@ -8,8 +8,8 @@ export interface CategoryView {
 export class ListCategories {
   constructor(private readonly categories: CategoryRepository) {}
 
-  async execute(): Promise<CategoryView[]> {
-    const categories = await this.categories.all();
+  async execute(language: Language = "DE"): Promise<CategoryView[]> {
+    const categories = await this.categories.forLanguage(language);
     return categories.map(({ id, name }) => ({ id, name }));
   }
 }

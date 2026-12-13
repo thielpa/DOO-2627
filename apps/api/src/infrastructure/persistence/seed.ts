@@ -28,22 +28,26 @@ if (shouldReset) {
   console.log("Deleted lobbies, matches and the question catalog.");
 }
 
-if ((await em.count(Category)) > 0) {
-  console.log("Catalog already seeded, nothing to do. Use --reset to replace it.");
-} else {
-  for (const { id, name, entries } of catalog) {
-    em.persist(new Category(id, name));
+const existingCategories = await em.find(Category, { id: { $in: catalog.map(({ id }) => id) } });
+const existingCategoryIds = new Set(existingCategories.map(({ id }) => id));
+let seededCategories = 0;
+for (const { id, name, language, entries } of catalog) {
+  if (!existingCategoryIds.has(id)) {
+    em.persist(new Category(id, name, language));
     for (const [text, correct, ...wrong] of entries) {
       const options = shuffle([
         new AnswerOption(crypto.randomUUID(), correct, true),
         ...wrong.map((option) => new AnswerOption(crypto.randomUUID(), option, false)),
       ]);
-      em.persist(new Question(crypto.randomUUID(), id, text, "EASY", TIME_LIMIT_MS, options));
+      em.persist(
+        new Question(crypto.randomUUID(), id, text, "EASY", TIME_LIMIT_MS, options, language),
+      );
     }
+    seededCategories += 1;
   }
-  await em.flush();
-  console.log(`Seeded ${catalog.length} categories.`);
 }
+await em.flush();
+console.log(`Seeded ${seededCategories} categories (${existingCategoryIds.size} existed already).`);
 
 // Badges are seeded on their own, only the missing ones, so `--reset` leaves them (and the
 // progress players made towards them) alone.
