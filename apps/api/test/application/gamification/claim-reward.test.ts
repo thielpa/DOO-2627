@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { ClaimReward } from "../../../src/application/gamification/daily-quest/claim-reward";
+import { Transactional } from "../../../src/application/transactional";
 import type { Transaction } from "../../../src/application/transaction";
 import {
   FinishedMatch,
@@ -105,13 +106,15 @@ function setUp({ completed = true, failScoreSave = false } = {}) {
       }
     },
   };
-  const claimReward = new ClaimReward(
-    dailyQuests,
-    rewardProgresses,
-    scoreRepository,
+  const claimReward = new Transactional(
+    new ClaimReward(
+      dailyQuests,
+      rewardProgresses,
+      scoreRepository,
+      { dispatch: async (raised) => void events.push(...raised) },
+      () => now,
+    ),
     transaction,
-    { dispatch: async (raised) => void events.push(...raised) },
-    () => now,
   );
 
   return { claimReward, events, progressById, quest, scores };

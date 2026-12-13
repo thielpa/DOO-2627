@@ -40,6 +40,7 @@ import type { PasswordHasher } from "./password-hasher";
 import { SearchRandomOpponent } from "./search-random-opponent";
 import { ShowQuestion } from "./show-question";
 import type { Transaction } from "./transaction";
+import { Transactional } from "./transactional";
 import { ValidateSession } from "./validate-session";
 
 export type { AcceptedFriendChallenge } from "./accept-friend-challenge";
@@ -74,6 +75,7 @@ export type { PasswordHasher } from "./password-hasher";
 export type { SearchResult } from "./search-random-opponent";
 export type { QuestionView } from "./show-question";
 export type { Transaction } from "./transaction";
+export { Transactional } from "./transactional";
 export type { ValidatedSession } from "./validate-session";
 
 export interface Repositories {
@@ -117,7 +119,7 @@ export function createUseCases(
     dailyQuests,
     transaction,
   } = repositories;
-  const ensureDailyQuests = new EnsureDailyQuests(dailyQuests, transaction);
+  const ensureDailyQuests = new Transactional(new EnsureDailyQuests(dailyQuests), transaction);
   const gamificationRepositories = {
     ...repositories,
     rewardSources: [
@@ -129,45 +131,45 @@ export function createUseCases(
     authenticatePlayer: new AuthenticatePlayer(players, passwordHasher),
     getPlayerIdentity: new GetPlayerIdentity(players),
     getPlayerLanguage: new GetPlayerLanguage(players),
-    chooseLanguage: new ChooseLanguage(players, lobbies, transaction),
+    chooseLanguage: new Transactional(new ChooseLanguage(players, lobbies), transaction),
     createSession: new CreateSession(sessions, now),
     validateSession: new ValidateSession(sessions, now),
     invalidateSession: new InvalidateSession(sessions, now),
-    inviteFriend: new InviteFriend(players, friendChallenges, transaction, now),
+    inviteFriend: new Transactional(new InviteFriend(players, friendChallenges, now), transaction),
     listFriendChallenges: new ListFriendChallenges(friendChallenges, players),
-    acceptFriendChallenge: new AcceptFriendChallenge(
-      friendChallenges,
-      players,
-      matches,
+    acceptFriendChallenge: new Transactional(
+      new AcceptFriendChallenge(friendChallenges, players, matches, now, turnTimeoutMs),
       transaction,
-      now,
-      turnTimeoutMs,
     ),
-    declineFriendChallenge: new DeclineFriendChallenge(friendChallenges, players, transaction, now),
-    searchRandomOpponent: new SearchRandomOpponent(
-      lobbies,
-      matches,
-      players,
+    declineFriendChallenge: new Transactional(
+      new DeclineFriendChallenge(friendChallenges, players, now),
       transaction,
-      now,
-      turnTimeoutMs,
+    ),
+    searchRandomOpponent: new Transactional(
+      new SearchRandomOpponent(lobbies, matches, players, now, turnTimeoutMs),
+      transaction,
     ),
     getLobby: new GetLobby(lobbies),
     listCategories: new ListCategories(categories),
     listMyMatches: new ListMyMatches(matches),
     getMatchView: new GetMatchView(matches, categories),
-    chooseCategory: new ChooseCategory(matches, questions, transaction, now),
-    showQuestion: new ShowQuestion(matches, questions, transaction, now),
-    answerQuestion: new AnswerQuestion(matches, questions, transaction, events, now),
+    chooseCategory: new Transactional(new ChooseCategory(matches, questions, now), transaction),
+    showQuestion: new Transactional(new ShowQuestion(matches, questions, now), transaction),
+    answerQuestion: new Transactional(
+      new AnswerQuestion(matches, questions, events, now),
+      transaction,
+    ),
     expireOverdueMatches: new ExpireOverdueMatches(matches, transaction, events, now),
     getMyDailyQuest: new GetMyDailyQuest(ensureDailyQuests, repositories.rewardProgresses, now),
-    claimReward: new ClaimReward(
-      dailyQuests,
-      repositories.rewardProgresses,
-      repositories.scores,
+    claimReward: new Transactional(
+      new ClaimReward(
+        dailyQuests,
+        repositories.rewardProgresses,
+        repositories.scores,
+        events,
+        now,
+      ),
       transaction,
-      events,
-      now,
     ),
     ...createGamificationUseCases(gamificationRepositories, events, now),
   };

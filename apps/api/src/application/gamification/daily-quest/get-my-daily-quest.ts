@@ -18,7 +18,7 @@ export interface MyDailyQuest {
 
 export class GetMyDailyQuest {
   constructor(
-    private readonly ensureDailyQuests: EnsureDailyQuests,
+    private readonly ensureDailyQuests: Pick<EnsureDailyQuests, "execute">,
     private readonly progresses: RewardProgressRepository,
     private readonly now: () => Date,
   ) {}

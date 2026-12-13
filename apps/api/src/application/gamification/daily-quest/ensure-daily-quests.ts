@@ -4,7 +4,6 @@ import {
   type DailyQuestKind,
   type DailyQuestRepository,
 } from "../../../domain";
-import type { Transaction } from "../../transaction";
 
 const questOrder = new Map<DailyQuestKind, number>(
   DAILY_QUEST_DEFINITIONS.map(({ questType }, index) => [questType, index]),
@@ -12,25 +11,20 @@ const questOrder = new Map<DailyQuestKind, number>(
 
 /** Lazily creates the complete daily set once for a player and UTC date. */
 export class EnsureDailyQuests {
-  constructor(
-    private readonly quests: DailyQuestRepository,
-    private readonly transaction: Transaction,
-  ) {}
+  constructor(private readonly quests: DailyQuestRepository) {}
 
-  execute(playerId: string, validOn: string): Promise<DailyQuest[]> {
-    return this.transaction.run(async () => {
-      await this.quests.lockPlayerOnDate(playerId, validOn);
-      const existing = await this.quests.forPlayerOn(playerId, validOn);
-      const existingTypes = new Set(existing.map((quest) => quest.questType));
-      const missing = DAILY_QUEST_DEFINITIONS.filter(
-        ({ questType }) => !existingTypes.has(questType),
-      ).map(({ questType }) => DailyQuest.create(crypto.randomUUID(), questType, validOn));
+  async execute(playerId: string, validOn: string): Promise<DailyQuest[]> {
+    await this.quests.lockPlayerOnDate(playerId, validOn);
+    const existing = await this.quests.forPlayerOn(playerId, validOn);
+    const existingTypes = new Set(existing.map((quest) => quest.questType));
+    const missing = DAILY_QUEST_DEFINITIONS.filter(
+      ({ questType }) => !existingTypes.has(questType),
+    ).map(({ questType }) => DailyQuest.create(crypto.randomUUID(), questType, validOn));
 
-      await this.quests.saveForPlayerOn(playerId, validOn, missing);
-      return [...existing, ...missing].sort(
-        (left, right) =>
-          (questOrder.get(left.questType) ?? 0) - (questOrder.get(right.questType) ?? 0),
-      );
-    });
+    await this.quests.saveForPlayerOn(playerId, validOn, missing);
+    return [...existing, ...missing].sort(
+      (left, right) =>
+        (questOrder.get(left.questType) ?? 0) - (questOrder.get(right.questType) ?? 0),
+    );
   }
 }

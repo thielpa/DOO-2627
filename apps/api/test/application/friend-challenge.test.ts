@@ -3,6 +3,7 @@ import { AcceptFriendChallenge } from "../../src/application/accept-friend-chall
 import { DeclineFriendChallenge } from "../../src/application/decline-friend-challenge";
 import { InviteFriend } from "../../src/application/invite-friend";
 import { ListFriendChallenges } from "../../src/application/list-friend-challenges";
+import { Transactional } from "../../src/application/transactional";
 import { DEFAULT_TURN_TIMEOUT_MS, Player } from "../../src/domain";
 import {
   InMemoryFriendChallengeRepository,
@@ -20,17 +21,16 @@ function setup() {
   const challenges = new InMemoryFriendChallengeRepository();
   const matches = new InMemoryMatchRepository();
   const transaction = { run: <T>(work: () => Promise<T>) => work() };
-  const invite = new InviteFriend(players, challenges, transaction, () => now);
+  const invite = new Transactional(new InviteFriend(players, challenges, () => now), transaction);
   const list = new ListFriendChallenges(challenges, players);
-  const accept = new AcceptFriendChallenge(
-    challenges,
-    players,
-    matches,
+  const accept = new Transactional(
+    new AcceptFriendChallenge(challenges, players, matches, () => now, DEFAULT_TURN_TIMEOUT_MS),
     transaction,
-    () => now,
-    DEFAULT_TURN_TIMEOUT_MS,
   );
-  const decline = new DeclineFriendChallenge(challenges, players, transaction, () => now);
+  const decline = new Transactional(
+    new DeclineFriendChallenge(challenges, players, () => now),
+    transaction,
+  );
 
   return {
     players,

@@ -3,7 +3,7 @@ import { EnsureDailyQuests } from "./ensure-daily-quests";
 
 /** Supplies each player's own daily instances to the existing match reward evaluation flow. */
 export class DailyQuestRewardSource implements RewardSource {
-  constructor(private readonly ensureDailyQuests: EnsureDailyQuests) {}
+  constructor(private readonly ensureDailyQuests: Pick<EnsureDailyQuests, "execute">) {}
 
   async activeRewards(now: Date, playerId?: string): Promise<Reward[]> {
     if (!playerId) return [];
