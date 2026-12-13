@@ -448,31 +448,35 @@ Interface. In the new scenario the **Notification** bounded context is implement
 
 **Why this change is plausible.**
 
-- Players do not need to be online at the same time as their opponent (see 1), so they must be
-  told when the match needs them.
-- E-mail or push are a natural next request, so the context must accept new channels without
-  changing the rules that decide who is notified.
+- Matches are played turn by turn, and the players do not need to be online at the same time (see
+  1). A player has 24 hours for a turn (`TURN_DEADLINE_HOURS`); after that, the expiry job ends
+  the match and the player loses (`MatchExpired` with `missedByPlayerId`). Without a notification,
+  a player can lose a match only because they did not know it was their turn.
+- The component diagram of iteration 1 already has an external Notification Provider for e-mail
+  or push. So new channels are expected, and the context must accept them without changing the
+  rules that decide who is notified.
 - The Match context is owned by another team member, so the contract between both contexts must be
   explicit and small.
 
-**Parts of the system affected.**
+**Parts of the system affected.** Traced through the domain model and the components:
 
-| Part                                                 | Impact                                                               |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| Notification context (domain, application, infra)    | New: `Notification`, `Delivery`, handlers, relay, repository         |
-| Event contract (`domain/shared/events`)              | None: Notification uses the contract of the Match context as it is   |
-| Composition root (`main.ts`)                         | Small: three subscriptions and the relay job                         |
-| Backend API (HTTP)                                   | New: `GET /api/notifications` and `POST /api/notifications/:id/read` |
-| Client (React Web App)                               | Medium: bell, polling with cursor and backoff                        |
-| Database                                             | New tables `notification` and `notification_delivery`                |
-| Match / Gameplay, Matchmaking, Gamification, Account | None                                                                 |
+| Part                                                                                    | Change                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Match`, `Round`, `PlayerAnswer`                                                        | None. `Match` already raises `TurnPassed`, `MatchCompleted` and `MatchExpired` (#17). `Round` and `PlayerAnswer` are not read: the events carry what the notifications need. |
+| `Lobby`, `FriendChallenge`, `Player`, `Category`, `Question`                            | None. Notification refers to players and matches by ID only, and does not show category or question data.                                                                    |
+| `Score`, `RewardProgress` (Gamification)                                                | None. Gamification subscribes to the same events on its own; the two contexts do not know each other.                                                                        |
+| Event contract (`domain/shared/events`)                                                 | None. The handlers read only `eventId`, `matchId`, `playerIds`, `winnerId`, `missedByPlayerId` and, for a turn, `fromPlayerId`, `toPlayerId`, `roundNumber` and `deadline`.  |
+| New: `Notification` (aggregate root), `Delivery`, `NotificationType`, `DeliveryChannel` | New Notification context: domain, three handlers, relay job, `DeliverySender` port and `InAppSender`, repository.                                                            |
+| Composition root (`main.ts`)                                                            | Three subscriptions to the event dispatcher and the start of the relay job.                                                                                                  |
+| Backend API (HTTP)                                                                      | New routes `GET /api/notifications` and `POST /api/notifications/:id/read`.                                                                                                  |
+| Client (React Web App)                                                                  | New bell component, polling hook (`useNotifications`) and a link in the header.                                                                                              |
+| Database                                                                                | New tables `notification` and `notification_delivery`; no change to existing tables.                                                                                         |
 
 **Situation before the change.** Match and Social called the Notification Interface directly
 (`<<use>>` arrows in the component diagram). There was no stored notification, no read state and
 no guarantee that a notification is sent if, and only if, the match change was saved. A failure of
-the provider could break the player's move or silently lose the notification of a turn. Cohesion
-was low for notifications: the sending of messages was spread over the services that produce the
-facts.
+the provider could break the player's move or silently lose the notification of a turn. The
+notification code was spread over the services that produce the facts, so cohesion was low.
 
 **Alternatives analysed.**
 
@@ -486,38 +490,73 @@ facts.
 
 #### Coupling and cohesion analysis
 
-The analysis follows Khononov, as in 4.1.
+The analysis uses the three dimensions of coupling from Khononov (_Balancing Coupling in Software
+Design_), as in 4.1:
+
+- **Strength:** how much knowledge two parts share. From strongest to weakest: _intrusive_ (uses
+  the internals of the other part), _functional_ (both implement the same business rule or must
+  change together), _model_ (shares the model of the other part) and _contract_ (knows only a
+  published interface).
+- **Distance:** how far apart the parts are: the same module, another module of the same
+  deployable, another deployable, or an external system. The larger the distance, the more a change
+  that crosses it costs.
+- **Volatility:** how likely the part that is depended on is to change.
+
+The rule: strong coupling is fine at a short distance (this is cohesion), and a long distance is
+fine with weak coupling (this is loose coupling). Strong coupling over a long distance is a problem
+when the other part changes often, because every change travels far ("global complexity").
 
 **Integrations per alternative.**
 
 - **A. Direct calls.**
-  - _A1, Match use cases ↔ provider:_ Match decides when to notify, in which format and how often
-    to retry; every new channel changes match code.
-  - _A2, match transaction ↔ provider availability:_ a provider failure can break or lose a
-    notification, because the call cannot take part in the database transaction.
-- **B. Notification context + outbox + polling.**
-  - _B1, Notification handlers → event contract:_ the handlers know the events, not the Match
-    classes. The contract is versioned.
-  - _B2, handlers ↔ Notification model and outbox:_ the rules "who is told what" and the delivery
-    state live together in one module.
-  - _B3, relay → `DeliverySender` port:_ the relay knows only the port; channels are adapters.
-  - _B4, client → REST API:_ the client knows an HTTP interface with a cursor, not the database.
+  - _A1, Match use cases → provider._ **Distance:** the longest, an external system. **Strength:**
+    functional. Match must know the model of the provider (format of a message, address, channel),
+    and it also owns the delivery rules: when to send and how often to retry. **Volatility:** high. Channels, providers and
+    their APIs change, and each change reaches the match code. Strong, distant and volatile, so this
+    is global complexity.
+  - _A2, match transaction → provider availability._ **Distance:** external system. **Strength:**
+    functional. The move of the player and the sending must succeed or fail together, but an
+    external call cannot join the database transaction. **Volatility:** high (the provider can be
+    slow or down). A provider failure breaks the move or loses the notification.
+- **B. Notification context with outbox and polling.**
+  - _B1, Notification handlers → event contract._ **Distance:** another module (Match and
+    Notification are separate contexts in the same deployable). **Strength:** contract. The events are
+    a published, versioned interface made for other contexts, not the internal model of `Match`.
+    The handlers read only a few of their fields (see "Parts of the system affected") and know
+    nothing about `Match`, `Round` or the game rules. A Biome rule stops Notification from importing
+    Match or Matchmaking code. **Volatility:** low. The events describe stable facts of the game. Weak coupling
+    over a distance, so this is loose coupling.
+  - _B2, handlers ↔ `Notification` model and outbox._ **Distance:** the same module. **Strength:**
+    functional. The rules "who is told what" and the state of each delivery must change together.
+    **Volatility:** high (new types and channels will come). Strong coupling at a short distance is
+    the cohesion we want: these changes stay inside the Notification module.
+  - _B3, relay → `DeliverySender` port._ **Distance:** the same module. **Strength:** contract. The
+    relay calls `send` and does not know if the channel is in-app or e-mail. **Volatility:** high,
+    because the channels change. The volatile part is behind a port, so a new channel is a new
+    adapter and the relay does not change.
+  - _B4, web client → REST API._ **Distance:** another deployable (browser and server).
+    **Strength:** contract. The client knows two routes, a JSON shape and an opaque cursor, not the
+    tables or the domain. **Volatility:** medium. The transport (polling) can change to SSE or
+    WebSocket later, but that change stays between the hook `useNotifications` and the route.
 - **C. Separate service with a broker.**
-  - _C1, Match → broker → Notification service:_ events become messages between deployables; the
-    contract is the same as in B1, but with a network between the two.
-  - _C2, Match database ↔ broker:_ the message and the match change must be saved together, which
-    needs an outbox anyway.
+  - _C1, Match → broker → Notification service._ **Distance:** another service, over the network.
+    **Strength:** contract (the same events as in B1). **Volatility:** low. Balanced, like B1, but
+    it needs a broker and a second deployable.
+  - _C2, Match database ↔ broker._ **Distance:** two separate systems. **Strength:** functional.
+    The match change and the message must be saved together (dual write). **Volatility:** high (a
+    broker can be down). This is global complexity again, and it is only solved with an outbox,
+    which is the core of B.
 
-| Integration                      | Strength   | Distance         | Volatility | Result                             |
-| -------------------------------- | ---------- | ---------------- | ---------- | ---------------------------------- |
-| A1 Match ↔ provider              | model      | external system  | high       | **Global complexity**              |
-| A2 Match transaction ↔ provider  | functional | external system  | high       | **Global complexity**              |
-| B1 Handlers → event contract     | contract   | other module     | low        | Balanced (loose coupling)          |
-| B2 Handlers ↔ Notification model | functional | same module      | high       | Balanced (cohesion)                |
-| B3 Relay → `DeliverySender`      | contract   | same module      | high       | Balanced (loose coupling)          |
-| B4 Client → REST API             | contract   | other deployable | low        | Balanced (loose coupling)          |
-| C1 Match → broker → Notification | contract   | separate service | low        | Balanced, high infra cost          |
-| C2 Match database ↔ broker       | functional | separate system  | high       | **Global complexity** (dual write) |
+| Integration                      | Strength   | Distance         | Volatility | Result                              |
+| -------------------------------- | ---------- | ---------------- | ---------- | ----------------------------------- |
+| A1 Match → provider              | functional | external system  | high       | **Global complexity**               |
+| A2 Match transaction → provider  | functional | external system  | high       | **Global complexity**               |
+| B1 Handlers → event contract     | contract   | other module     | low        | Balanced (loose coupling)           |
+| B2 Handlers ↔ Notification model | functional | same module      | high       | Balanced (cohesion)                 |
+| B3 Relay → `DeliverySender`      | contract   | same module      | high       | Balanced (volatility behind a port) |
+| B4 Client → REST API             | contract   | other deployable | medium     | Balanced (loose coupling)           |
+| C1 Match → broker → Notification | contract   | separate service | low        | Balanced, high infra cost           |
+| C2 Match database ↔ broker       | functional | separate system  | high       | **Global complexity** (dual write)  |
 
 **Summary.**
 
@@ -545,13 +584,17 @@ The analysis follows Khononov, as in 4.1.
 
 **Justification.**
 
-1. **Strong coupling stays close (B2, B3).** The rules for recipients, the delivery state and the
-   senders are in one module.
+1. **Strong coupling stays close (B2).** The rules for recipients and the delivery state change
+   together, and they are in one module.
 2. **Weak coupling across the distance (B1, B4).** Notification depends only on the event contract
-   and the client only on a small REST interface. The Biome rule of [D6](decisions/notification.md) makes this a CI check.
-3. **Sent if and only if saved.** The outbox rows are written in the transaction of the match; no
+   and the client only on a small REST interface. The Biome rule of
+   [D6](decisions/notification.md) makes this a CI check.
+3. **The volatile parts are contained (B3, B4).** A new channel is a new adapter behind
+   `DeliverySender`; a new transport for the client changes only `useNotifications` and the route.
+   Neither change reaches the Match context.
+4. **Sent if and only if saved.** The outbox rows are written in the transaction of the match; no
    distributed transaction is needed.
-4. **No new infrastructure.** The relay is a polling job on the existing database. C remains
+5. **No new infrastructure.** The relay is a polling job on the existing database. C remains
    possible later: only the transport changes.
 
 **Pattern references.** The context is built around the _Transactional Outbox_
