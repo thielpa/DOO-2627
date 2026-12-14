@@ -9,8 +9,16 @@ earn scores, badges and daily quest rewards, and can invite friends, form teams 
 Players do not need to be online at the same time as their opponent: a match is played in turns,
 and each player has a deadline for their turn.
 
-Implemented so far (iteration 1): a 1vs1 match against a random opponent, with categories,
-questions, turn deadlines and match expiry.
+Implemented so far (iteration 4): accounts with a choice of language (German or English), 1vs1
+matches against a random opponent of the same language or a challenged friend, with categories,
+turn deadlines and match expiry, three question types (multiple choice, typed answer, word order from
+change scenario 4.2), in-app notifications when it is a player's turn or a match ends, and
+gamification with scores, a leaderboard, badges, daily quests and reward claims.
+
+Not implemented yet: the Teams and Tournament modes, the Social context (friend requests, a friend
+list and sharing results; a challenge is sent to any player by username), push notifications
+through an external provider (notifications are in-app only), the cache, and real-time play
+(change scenario 4.1). Login uses the app's own sessions instead of an external identity provider.
 
 | Concern  | Choice                                                          |
 | -------- | --------------------------------------------------------------- |
@@ -55,44 +63,74 @@ The policies on the board connect the contexts and describe the rules of a match
 > Full diagram: [`docs/DomainModel.pdf`](./DomainModel.pdf) (source:
 > [`DomainModel.drawio`](./DomainModel.drawio))
 
-The model has one package per bounded context from 2.1, plus a **Catalog** package for the
-questions, which several contexts read.
+The model has one package per bounded context from 2.1, plus a **Catalog** package for the questions, which
+several contexts read.
 
-- **Account / Profile:** a **Player** has a username, email and country, learns **Language**s and
-  has friends. It can calculate its total score and invite other players.
-- **Matchmaking:** a **Lobby** holds the chosen game mode (`SOLO_RANDOM`, `SOLO_FRIEND`, `TEAMS`,
-  `TOURNAMENT`), the play mode (`TURN_BASED`, `REAL_TIME`) and its status (`SEARCHING`, `READY`,
-  `STARTED`). A **MatchInvitation** is a `CHALLENGE` (1vs1) or `TEAM` invitation. A **Team** groups
-  players. A **Tournament** has a phase (`REGISTRATION`, `GROUP_PHASE`, `ELIMINATION`, `ENDED`) and
-  owns its **TournamentGroup**s and **EliminationRound**s.
-- **Quiz Match:** a **Match** has a game mode, play mode, difficulty and status (`UPCOMING`,
-  `STARTED`, `COMPLETED`, `EXPIRED`). It consists of **Round**s, each with a deadline and the time
-  its question was shown. A **PlayerAnswer** records the time a player needed and whether the
-  answer was correct. A **PlayerConnection** tracks whether a player is online in a real-time
-  match.
-- **Catalog:** a **Category** contains **Question**s. A question has a text, difficulty and time
-  limit, and exactly four **AnswerOption**s, one of them correct.
-- **Gamification:** a **Score** records the points of a player in a match. **Reward** is
-  abstract, with the subclasses **Badge** and **DailyQuest**. **RewardProgress** tracks a player's
-  progress towards a reward.
-- **Social:** a **FriendRequest** has a status and an expiry date; a **SocialShare** records
-  results shared on another platform.
+**Main concepts**
+
+- **Matchmaking** brings players together: a **Lobby** finds a random opponent, a
+  **MatchInvitation** challenges a friend or invites to a team. **Team** and **Tournament** are
+  the planned multi-player modes.
+- **Quiz Match** is where the game is played: a **Match** consists of **Round**s, in each round one
+  player chooses a **Category** and both answer the same three **Question**s.
+- **Gamification** rewards playing: a **Score** is earned for a match or a claimed reward, and
+  **RewardProgress** tracks a player's way towards a **Badge** or **DailyQuest**.
+
+**Rules the diagram cannot show**
+
+- **An answer only counts in time.** The time limit runs from the moment the match shows the
+  question (`showQuestion()`), which is why showing it is a domain operation and not just a
+  screen. An answer `isCorrect` only if the right option is chosen within the limit. If the time
+  runs out, the answer counts as wrong and no option is selected (hence `selected 0..1`).
+- **Players take turns, not at the same time.** In each round the chooser picks the category and
+  answers first, then the opponent answers the same questions. The chooser alternates between
+  rounds. Exactly one player is `on turn` while a match runs, and nobody once it is over.
+- **Missing the deadline loses the match.** The match expires, and the opponent of the player who
+  `missed deadline` wins, unless nobody has answered yet. Answers in an expired match earn no
+  points (the winner still gets the win bonus), and the player who missed the deadline gets no
+  reward progress from it, so abandoning matches does not pay off.
+- **Fair play.** A question is never asked twice in a match, and a player sees the opponent's
+  results of a round only after answering it themselves.
+- **Finding a random opponent.** A searching player joins an open lobby of the same game mode or
+  opens one; with two `players` the lobby is `READY` and starts the match. A challenge between
+  friends starts a match directly, without a lobby, in the `playMode` the challenger chose.
 
 **Why these decisions?**
 
 - **`Match` is the aggregate root of `Round` and `PlayerAnswer`.** Rounds and answers only change
   through the match, so it can enforce whose turn it is and the deadline.
+- **One `turnDeadline` on `Match`, not one per `Round`.** The deadline (24 hours) belongs to the
+  turn, not to the round: within a round it is first the chooser's and then the opponent's. Since
+  only one player is ever on turn, one deadline that moves with the turn is enough. A question
+  shown just before it can still be answered within its time limit.
+- **`gameMode` and `playMode` on both `Lobby` and `Match`.** The lobby holds what players are
+  _looking for_, the match what is _being played_. Not every match comes from a lobby
+  (`Lobby starts 0..1 Match`): a friend challenge starts one directly and brings its own
+  `playMode`. The lobby needs the modes to pair players who want the same kind of match; the match
+  needs them for its rules after matchmaking is over, e.g. a `SOLO_FRIEND` match gives no win
+  bonus, because friends could arrange the result (see 5.2), and a `REAL_TIME` match is not
+  played in turns.
 - **`Catalog` as its own package.** Questions and categories are read by the match, but they are
   maintained independently of any match.
-- **`Reward` is abstract.** `Badge` and `DailyQuest` share name, description and condition; only
-  their specific attributes differ.
-- **`RewardProgress` as a separate class.** It sits between `Player` and `Reward` and tracks
-  progress and claiming without changing either class.
-- **`MatchInvitation` separate from `FriendRequest`.** Game invitations and friend requests have
-  different lifecycles.
-- **`Tournament` owns `TournamentGroup` and `EliminationRound`.** The two phases have different
-  structures, so each is its own owned object.
-- **`PlayMode` and `PlayerConnection`** were added for the change scenario in 4.1.
+- **Plain associations, not compositions, between contexts.** A `Score` outlives its match and
+  may not belong to one at all (a claimed reward).
+- **`Reward` is abstract.** `Badge` and `DailyQuest` are both earned through progress, but
+  differently: a badge by a condition such as "win 10 matches", a daily quest by reaching a
+  target of a given `kind` on one day.
+- **`Tournament` owns `TournamentGroup` and `EliminationStage`.** The two phases have different
+  structures. It is called a _stage_ so that it is not confused with a quiz `Round`.
+- **No `PlayerConnection`.** Whether a player is connected in real-time play (4.1) is not
+  something players see as part of the game, but a technical concern of the Real-Time Gateway.
+
+**Changes across iterations**
+
+| Iteration (end) | Changes to the domain model                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 (2026-10-25)  | First model from the EventStorming: one package per bounded context.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 1 (2026-11-08)  | Real-time scenario (4.1): `PlayMode` on `Lobby` and `Match`, `PlayerConnection` with `ConnectionStatus`. `startedAt` and `deadline` on `Round` for the turn deadline.                                                                                                                                                                                                                                                                                                                                                                     |
+| 2 (2026-11-22)  | Aligned with the 1vs1 MVP: `Catalog` as its own package, `Lobby` `players`, `Round` `chosen by` a player, `Round.shownAt`, `PlayerAnswer.isCorrect`, and the operations of `Match`.                                                                                                                                                                                                                                                                                                                                                       |
+| 3 (2026-12-06)  | No change to the diagram; this iteration documented patterns and code smells (sections 5 and 6).                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 4 (2026-12-20)  | **Turns:** one `turnDeadline` on `Match` instead of deadlines on `Round`; `on turn`, `missed deadline` and `winner` (instead of the operation `winner()`).<br>**Matchmaking:** `playMode` on `MatchInvitation`, which `starts` a match.<br>**Clean-up:** `PlayerConnection` removed (not a domain concept), `EliminationRound` renamed `EliminationStage`, visibility markers removed.<br>**Gamification**, aligned with the implementation: `ScoreReason`, `QuestKind`, claiming (`claim()`, `RewardStatus.CLAIMED`), `Badge.condition`. |
 
 ---
 
@@ -158,7 +196,8 @@ new scenario, a second play mode is added: **real time**.
 - Everyone sees the same question at the same moment, with a timer controlled by the server.
 - When everyone has answered, or the time is over, the result is shown and the next question
   starts.
-- If a player stays offline for too long, the match expires.
+- If a player stays offline for too long, the match expires: the Real-Time Gateway notices it and
+  tells the Match, so presence itself stays out of the domain.
 
 The **turn-based mode stays**, because players do not need to be online at the same time as their
 opponent.
@@ -172,15 +211,14 @@ opponent.
 
 **Parts of the system affected.**
 
-| Part                                        | Impact                               |
-| ------------------------------------------- | ------------------------------------ |
-| Domain (`Lobby`, `Match`, `Round`)          | Small: new attributes                |
-| Domain (player connection)                  | Medium: new class `PlayerConnection` |
-| Client (React Web App)                      | Medium: live connection and timer    |
-| Match / Gameplay Service                    | Small: new policies                  |
-| Matchmaking Service                         | Small: choice of play mode           |
-| Live connection handling                    | New                                  |
-| Notification, Gamification, Social, Account | None                                 |
+| Part                                        | Impact                            |
+| ------------------------------------------- | --------------------------------- |
+| Domain (`Lobby`, `Match`)                   | Small: new attributes             |
+| Real-Time Gateway (live connection)         | New: technical, not in the domain |
+| Client (React Web App)                      | Medium: live connection and timer |
+| Match / Gameplay Service                    | Small: new policies               |
+| Matchmaking Service                         | Small: choice of play mode        |
+| Notification, Gamification, Social, Account | None                              |
 
 **Situation before the change.** The Match / Gameplay Service contains match control (start,
 expire, complete), round play (choose category, show question, save answer) and the policies
@@ -277,7 +315,6 @@ The analysis follows Khononov.
 | Decision                                                  | Where it appears                                     |
 | --------------------------------------------------------- | ---------------------------------------------------- |
 | `PlayMode` in `Lobby` and `Match`                         | `DomainModel.drawio`                                 |
-| `PlayerConnection` and `ConnectionStatus`                 | `DomainModel.drawio`                                 |
 | Real-Time Gateway, `WebSocket` interface and dependencies | `ComponentDiagram.drawio`                            |
 | `async:` and `real-time:` policies                        | `ComponentDiagram.drawio` (Match / Gameplay Service) |
 
@@ -930,7 +967,7 @@ change it at runtime, as with Strategy or Visitor.
 
 **Implementation status: open.**
 
-## Deliverables Iteration 1
+## Deliverables Iteration 4
 
 | Artifact                         | Location                       |
 | -------------------------------- | ------------------------------ |
