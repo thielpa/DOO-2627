@@ -168,8 +168,8 @@ describe("RewardProgress.claim", () => {
     );
     progress.evaluate(quest, finishedMatch());
     progress.pullEvents();
-    expect(() => progress.claim(WinMatchesQuest.create("quest-2", "2026-01-01"), finishedAt)).toThrow(
-      "Reward progress does not belong to this daily quest",
-    );
+    expect(() =>
+      progress.claim(WinMatchesQuest.create("quest-2", "2026-01-01"), finishedAt),
+    ).toThrow("Reward progress does not belong to this daily quest");
   });
 });

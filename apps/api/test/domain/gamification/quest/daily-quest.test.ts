@@ -13,9 +13,7 @@ describe("DailyQuest", () => {
     const quest = PlayMatchesQuest.create("quest-1", "2026-01-01");
 
     expect(
-      quest.appliesTo(
-        finishedMatch({ finishedAt: new Date("2026-01-01T23:59:59.999Z") }),
-      ),
+      quest.appliesTo(finishedMatch({ finishedAt: new Date("2026-01-01T23:59:59.999Z") })),
     ).toBe(true);
     expect(
       quest.appliesTo(
