@@ -183,13 +183,16 @@ describe("match", () => {
     expect(list[0]).toMatchObject({ id: matchId, result: "LOST" });
 
     // The turn went back and forth: alice→bob (R1), bob→alice (R2), alice→bob (R3).
+    // The win also completes alice's "Win 1 match" daily quest.
     expect(events.map((e) => e.type)).toEqual([
       "TurnPassed",
       "TurnPassed",
       "TurnPassed",
       "MatchCompleted",
+      "RewardCompleted",
     ]);
-    expect(events.at(-1)).toMatchObject({ matchId, winnerId: await idOf(alice) });
+    expect(events.at(-2)).toMatchObject({ matchId, winnerId: await idOf(alice) });
+    expect(events.at(-1)).toMatchObject({ playerId: await idOf(alice) });
 
     // EASY: 5 points per correct answer, plus the win bonus.
     const points = (player: string) => json(call(player, "GET", `/api/matches/${matchId}/points`));
@@ -407,7 +410,9 @@ describe("match expiry", () => {
       isYourTurn: false,
       turnDeadline: null,
     });
-    expect(events.at(-1)).toMatchObject({
+    // The forfeit win also completes alice's "Win 1 match" daily quest.
+    expect(events.at(-1)).toMatchObject({ type: "RewardCompleted", playerId: await idOf(alice) });
+    expect(events.at(-2)).toMatchObject({
       type: "MatchExpired",
       missedByPlayerId: await idOf(bob),
       winnerId: await idOf(alice),

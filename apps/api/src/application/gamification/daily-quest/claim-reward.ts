@@ -1,9 +1,8 @@
 import {
-  DomainError,
-  RewardProgress,
-  Score,
   type DailyQuestRepository,
+  DomainError,
   type RewardProgressRepository,
+  Score,
   type ScoreRepository,
 } from "../../../domain";
 import type { EventDispatcher } from "../../event-dispatcher";

@@ -1,16 +1,21 @@
 import type { DailyQuestRepository } from "../../../domain";
-import {
-  CorrectAnswersQuest,
-  PlayMatchesQuest,
-  WinMatchesQuest,
-} from "../../../domain";
+import { CorrectAnswersQuest, PlayMatchesQuest, WinMatchesQuest } from "../../../domain";
 import type { DailyQuest } from "../../../domain/gamification/quest/daily-quest";
 import type { Transaction } from "../../transaction";
 
 const questFactories = [
-  { type: "PLAY_MATCHES", create: (id: string, validOn: string) => PlayMatchesQuest.create(id, validOn) },
-  { type: "WIN_MATCHES", create: (id: string, validOn: string) => WinMatchesQuest.create(id, validOn) },
-  { type: "CORRECT_ANSWERS", create: (id: string, validOn: string) => CorrectAnswersQuest.create(id, validOn) },
+  {
+    type: "PLAY_MATCHES",
+    create: (id: string, validOn: string) => PlayMatchesQuest.create(id, validOn),
+  },
+  {
+    type: "WIN_MATCHES",
+    create: (id: string, validOn: string) => WinMatchesQuest.create(id, validOn),
+  },
+  {
+    type: "CORRECT_ANSWERS",
+    create: (id: string, validOn: string) => CorrectAnswersQuest.create(id, validOn),
+  },
 ] as const;
 const questOrder = new Map(questFactories.map(({ type }, index) => [type, index]));
 
