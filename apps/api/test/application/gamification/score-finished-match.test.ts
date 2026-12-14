@@ -90,12 +90,14 @@ describe("ScoreFinishedMatch", () => {
     const handler = new ScoreFinishedMatch(
       scores,
       progresses,
-      [{
-        activeRewards: async (time) => {
-          rewardEvaluationTime = time;
-          return [];
+      [
+        {
+          activeRewards: async (time) => {
+            rewardEvaluationTime = time;
+            return [];
+          },
         },
-      }],
+      ],
       new InProcessEventDispatcher<GamificationEvent>(),
       () => now,
     );
@@ -113,12 +115,14 @@ describe("ScoreFinishedMatch", () => {
     const handler = new ScoreFinishedMatch(
       scores,
       progresses,
-      [{
-        activeRewards: async (_time, playerId) => {
-          if (playerId) seenPlayerIds.push(playerId);
-          return playerId === "alice" ? [winMatches(1, "alice-only-quest")] : [];
+      [
+        {
+          activeRewards: async (_time, playerId) => {
+            if (playerId) seenPlayerIds.push(playerId);
+            return playerId === "alice" ? [winMatches(1, "alice-only-quest")] : [];
+          },
         },
-      }],
+      ],
       new InProcessEventDispatcher<GamificationEvent>(),
       () => now,
     );

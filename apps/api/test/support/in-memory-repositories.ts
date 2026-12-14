@@ -12,9 +12,9 @@ import type {
   BadgeRepository,
   Category,
   CategoryRepository,
-  Difficulty,
   DailyQuest,
   DailyQuestRepository,
+  Difficulty,
   FriendChallenge,
   FriendChallengeRepository,
   GameMode,
@@ -281,10 +281,12 @@ export class InMemoryDailyQuestRepository implements DailyQuestRepository {
   }
 
   async byIdForPlayer(id: string, playerId: string) {
-    return [...this.sets.entries()]
-      .filter(([key]) => key.startsWith(`${playerId}:`))
-      .flatMap(([, quests]) => quests)
-      .find((quest) => quest.id === id) ?? null;
+    return (
+      [...this.sets.entries()]
+        .filter(([key]) => key.startsWith(`${playerId}:`))
+        .flatMap(([, quests]) => quests)
+        .find((quest) => quest.id === id) ?? null
+    );
   }
 
   async saveForPlayerOn(playerId: string, validOn: string, quests: readonly DailyQuest[]) {
@@ -292,7 +294,10 @@ export class InMemoryDailyQuestRepository implements DailyQuestRepository {
     const existing = this.sets.get(key) ?? [];
     const types = new Set(existing.map((quest) => quest.questType));
     if (quests.some((quest) => types.has(quest.questType))) {
-      throw new DomainError("CONFLICT", "A daily quest type already exists for this player and date");
+      throw new DomainError(
+        "CONFLICT",
+        "A daily quest type already exists for this player and date",
+      );
     }
     this.sets.set(key, [...existing, ...quests]);
   }

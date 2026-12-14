@@ -52,9 +52,7 @@ describe("Badge", () => {
         .pullEvents()
         .filter((event) => event.type === "RewardCompleted")
         .map((event) => [event.rewardName, event.matchId]),
-    ).toEqual([
-      ["First win", "m1"],
-    ]);
+    ).toEqual([["First win", "m1"]]);
   });
 
   it("collects its progress across several matches", () => {

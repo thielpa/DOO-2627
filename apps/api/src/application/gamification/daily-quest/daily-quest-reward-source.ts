@@ -1,5 +1,5 @@
 import type { DailyQuest, Reward, RewardSource } from "../../../domain";
-import { EnsureDailyQuests } from "./ensure-daily-quests";
+import type { EnsureDailyQuests } from "./ensure-daily-quests";
 
 /** Supplies each player's own daily instances to the existing match reward evaluation flow. */
 export class DailyQuestRewardSource implements RewardSource {
