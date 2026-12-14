@@ -23,32 +23,134 @@ questions, turn deadlines and match expiry.
 
 ## 2. Domain discovery and modeling
 
-### 2.1 EventStorming
+### 2.1 EventStorming results
+
+![EventStorming board](./Eventstorming.png)
 
 > Full board: [`docs/Eventstorming.pdf`](./Eventstorming.pdf)
 
-The EventStorming board follows a player from creating an account to the end of a match. It
-splits the domain into five bounded contexts:
+The board covers the problem domain from a player choosing a language to the end of a match or
+tournament, plus rewards and social features.
 
-| Bounded context | Aggregate(s)                  | Main events                                                                                                                                                       |
-| --------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account/Profile | Player Profile                | account created, user logged in, language chosen                                                                                                                  |
-| Matchmaking     | Lobby, Invitation, Tournament | game mode selected, random opponent found, friend accepted challenge, team formed, games assigned, tournament ended                                               |
-| Match           | Match                         | match started, difficulty level chosen, round started, category chosen, question answered, question time expired, round completed, match completed, match expired |
-| Gamification    | Rewards                       | score calculated, leaderboard changed, badge earned, daily quest completed, reward claimed                                                                        |
-| Social          | Player Invitation             | results were shared, friend invited, friend accepted, friend request expired                                                                                      |
+Events with a clock (🕒) in the corner are **time-based**: no command causes them, they happen
+because time passes (_question time expired_, _turn deadline passed_, _friend request deadline
+passed_). A policy reacts to each of them. Login and account creation are left out on purpose:
+they belong to the solution (authentication), not to the quiz domain.
 
-The policies on the board connect the contexts and describe the rules of a match:
+#### Bounded contexts and boundaries
 
-- _When a game mode is selected,_ Matchmaking starts the search, the challenge or the team
-  formation; once players are found, a match is started.
-- _When a category is chosen,_ the opponent gets a "question ready" notification (external
-  notification provider).
-- _When a round is left,_ the next round starts; otherwise the match is completed.
-- _When the turn deadline passed,_ the match expires.
-- _When a match is completed,_ Gamification calculates the score and updates daily quests and
-  badges; in a tournament, the next match or phase is started.
-- _When a friend request is not accepted within 48 h,_ it expires.
+| Bounded context | Aggregates on the board       | Classes in 2.2                                     | Responsibility                                         |
+| --------------- | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
+| Account/Profile | Player Profile                | `Player`                                           | who the player is and which language they learn        |
+| Matchmaking     | Lobby, Invitation, Tournament | `Lobby`, `MatchInvitation`, `Tournament`           | bringing players together until a match can start      |
+| Match           | Match                         | `Match`                                            | playing rounds and questions, with turns and deadlines |
+| Gamification    | Rewards                       | `Reward` (`Badge`, `DailyQuest`), `RewardProgress` | scores, leaderboard, badges and daily quests           |
+| Social          | Player Invitation             | `FriendRequest`, `SocialShare`                     | friends and sharing results                            |
+
+Why the boundaries are drawn there:
+
+- **Matchmaking ends where Match starts:** Every Matchmaking flow (random opponent, friend
+  challenge, teams, tournament) ends in an event that leads to _Start Match_. After that, the
+  match no longer cares how its players were found, so new game modes only affect Matchmaking.
+- **Gamification only reacts:** It is triggered by _match completed_ and never changes a match.
+  Scoring rules and rewards can change without touching how a match is played.
+- **Social is separate from Matchmaking**, although both invite someone. A friend request builds
+  a lasting relationship; a game invitation only leads to one match (see the discoveries below).
+- **Tournament stays in Matchmaking:** A tournament decides who plays whom and when; each game is
+  still an ordinary match. Only the policy after _match completed_ leads back to it.
+- **Questions are not a context on the board:** They are only read during play (_Choose
+  category_, _Draw Question_) and no event changes them. In 2.2 they became their own Catalog
+  package, because several contexts read them.
+
+#### Main processes
+
+1. **Finding opponents:** The player selects a game mode. A policy then starts the matching flow:
+   search for a random player, challenge a friend (who has to accept), or invite players and
+   form teams. Every flow ends with _Start Match_.
+2. **Playing a match:** The players agree on a difficulty level, which starts the first round. A
+   category is chosen, and the opponent gets a "question ready" notification through the
+   notification provider. A question is drawn and answered, then the solution is revealed and
+   the round is completed. If the question time expires, the answer is marked wrong. If a round
+   is left, the next one starts; otherwise the match is completed. If the turn deadline passes,
+   the match expires.
+3. **Running a tournament:** Players join, receive a tournament group and get matches assigned.
+   After each completed match, a policy ends the tournament, moves it to the elimination phase
+   or assigns the next match.
+4. **Earning rewards:** An admin creates badges and daily quests. After a completed match, the
+   score is calculated (the leaderboard changes) and the badge and quest conditions are checked.
+   A completed daily quest has to be claimed by the player.
+5. **Making friends:** A player invites a friend, who gets notified. The friend accepts, or the
+   request expires after 48 h. Players can also share their results on social media.
+
+#### Key discoveries and how they shaped the domain model
+
+Most of the classes in 2.2 come from questions that only came up while laying out the events in
+time order.
+
+- **Something exists before the match does:** Choosing a game mode and finding an opponent
+  happen before there is a match with rounds and questions, so these events cannot belong to
+  `Match`. That led to the **`Lobby`** aggregate: it holds the game mode and goes from
+  `SEARCHING` to `READY` once enough players joined, and only then is a match started
+  ([`lobby.ts:58-69`](../apps/api/src/domain/matchmaking/lobby.ts#L58-L69)).
+- **The 48 h friend request expiry:** The time-based event _friend request deadline passed_ needs
+  a policy that expires the request unless it was accepted before. To decide this, the request
+  has to know its own deadline and whether it was answered, so **`FriendRequest`** got a status
+  and an expiry date (modelled in 2.2, not implemented yet).
+- **Turn deadlines:** In turn-based play the opponent may never answer. The time-based event
+  _turn deadline passed_ and the command _Expire Match_ showed that a match can end without being
+  completed. That led to the `EXPIRED` match state
+  ([`match-state.ts:106`](../apps/api/src/domain/match/match-state.ts#L106)) and to the
+  `OverdueMatch` specification that finds such matches
+  ([`overdue-match.ts:11`](../apps/api/src/domain/match/overdue-match.ts#L11)). The same thinking
+  applies within a round: _question time expired_ leads to _answer marked wrong_, so a missed
+  question still counts as an answer.
+- **Tournament phases:** _Joined tournament_, _tournament group received_, _elimination phase
+  reached_ and _tournament ended_ follow a fixed order, and the policy after _match completed_
+  depends on the current phase. That led to the **`Tournament`** phase (`REGISTRATION`,
+  `GROUP_PHASE`, `ELIMINATION`, `ENDED`) and to the two owned parts `TournamentGroup` and
+  `EliminationRound`, because the two phases are structured differently (modelled in 2.2, not
+  implemented yet).
+- **Progress towards a reward is its own thing:** After _match completed_, the policy checks badge
+  and daily quest conditions, and _daily quest completed_ is followed later by a separate _reward
+  claimed_. The progress belongs neither to the player nor to the reward definition, which an
+  admin creates once for everyone. That led to **`RewardProgress`**, which counts progress per
+  player and reward and goes from `IN_PROGRESS` to `COMPLETED` to `CLAIMED`
+  ([`reward-progress.ts:66`](../apps/api/src/domain/gamification/reward-progress.ts#L66),
+  [`reward-progress.ts:85-92`](../apps/api/src/domain/gamification/reward-progress.ts#L85-L92)).
+
+#### Assumptions and open questions
+
+Assumptions made during the workshop:
+
+- **Matches are turn-based.** Players do not have to be online at the same time; this is why the
+  board needs turn deadlines and "question ready" notifications. Real-time play came later as a
+  change scenario (4.1).
+- **Both players agree on the difficulty level** before the first round starts.
+- **A question that is not answered in time counts as wrong**, not as skipped.
+- **A friend request is valid for 48 h.**
+
+Questions that came up, and how far they are answered:
+
+- **Who wins an expired match?** Decided during implementation: the opponent of the player who
+  missed the deadline, but only if anyone had answered a question; otherwise nobody wins
+  ([`match-state.ts:113-116`](../apps/api/src/domain/match/match-state.ts#L113-L116)).
+- **What happens on a tie?** A match with equal scores has no winner
+  ([`match-state.ts:101`](../apps/api/src/domain/match/match-state.ts#L101)). How ties are broken
+  within a tournament group is still open.
+- **Do game invitations expire like friend requests?** The board has no deadline for a challenge
+  or a team invitation that nobody answers. Still open.
+- **Which social media platforms are supported?** The board has no external system for sharing
+  results yet. Still open.
+
+Gaps in the board itself:
+
+- **How is the difficulty level chosen?** _Difficulty level chosen_ has no command in front of
+  it, so the board does not say how the players agree. It is not implemented: every match starts
+  as `EASY` ([`start-match.ts:18`](../apps/api/src/application/start-match.ts#L18)). Instead of
+  letting the players agree, the difficulty could later be derived from the players' ratings.
+- **What starts a daily quest?** _Daily quest started_ has no command or policy that triggers it.
+- **Which aggregate checks the reward conditions?** The two _Check conditions…_ commands have no
+  aggregate on the board; in the model, `RewardProgress` does it.
 
 ### 2.2 Domain model
 
