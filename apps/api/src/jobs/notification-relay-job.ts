@@ -1,8 +1,9 @@
-import type { RelayPendingDeliveries } from "../application/notification/relay-pending-deliveries";
+import type { RelayResult } from "../application/notification/relay-pending-deliveries";
+import type { Executable } from "../application/transactional";
 import type { AroundRequest } from "../http/app";
 
 export interface NotificationRelayJobDependencies {
-  useCase: RelayPendingDeliveries;
+  useCase: Executable<[], RelayResult>;
   /** Gives each cycle its own persistence context, like a request gets. */
   aroundRequest: AroundRequest;
   intervalMs: number;
