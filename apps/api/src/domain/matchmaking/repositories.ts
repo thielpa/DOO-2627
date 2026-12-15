@@ -1,6 +1,8 @@
 import type { FriendChallenge } from "./friend-challenge";
 import type { GameMode } from "./game-mode";
 import type { Lobby } from "./lobby";
+import type { OpenLobbyFor } from "./open-lobby-for";
+import type { SearchingLobbyOf } from "./searching-lobby-of";
 
 export interface LobbyRepository {
   /**
@@ -9,15 +11,9 @@ export interface LobbyRepository {
    */
   lockMatchmaking(mode: GameMode): Promise<void>;
   byId(id: string): Promise<Lobby | null>;
-  /** The oldest searching lobby someone else opened. */
-  // TODO(specification): the rule "searching lobby of this mode, player not in it" is written in
-  // MikroOrmLobbyRepository.findOpenFor, InMemoryLobbyRepository.findOpenFor and the guards of
-  // Lobby.join. Extract it like OverdueMatch (docs/design.md, section 6.1).
-  findOpenFor(mode: GameMode, excludingPlayerId: string): Promise<Lobby | null>;
-  // TODO(specification): the rule "searching lobby the player is in" is written in
-  // MikroOrmLobbyRepository.findSearchingBy and InMemoryLobbyRepository.findSearchingBy.
-  // Extract it like OverdueMatch (docs/design.md, section 6.1).
-  findSearchingBy(playerId: string): Promise<Lobby | null>;
+  /** The oldest searching lobby satisfying the supplied selection rule. */
+  findOpenFor(specification: OpenLobbyFor): Promise<Lobby | null>;
+  findSearchingBy(specification: SearchingLobbyOf): Promise<Lobby | null>;
   save(lobby: Lobby): Promise<void>;
 }
 

@@ -1,6 +1,11 @@
 import { AnswerOption, Category, MultipleChoice, Question } from "../../src/domain";
 
-export const categories = [new Category("food", "Food"), new Category("travel", "Travel")];
+export const categories = [
+  new Category("food", "Food", "DE"),
+  new Category("travel", "Travel", "DE"),
+  new Category("en-food", "Food", "EN"),
+  new Category("en-travel", "Travel", "EN"),
+];
 
 /**
  * Ten questions per category, enough for a whole match in one category; option "<id>-ok" is
@@ -20,6 +25,7 @@ export const questions = categories.flatMap((category) =>
           new AnswerOption(`${category.id}-${n}-x`, "also wrong", false),
           new AnswerOption(`${category.id}-${n}-y`, "wrong too", false),
         ]),
+        category.language,
       ),
   ),
 );

@@ -41,6 +41,7 @@ export const MatchSchema = privateStateSchema(Match, {
     _mode: { type: "string", fieldName: "mode" },
     _difficulty: { type: "string", fieldName: "difficulty" },
     _scoringMode: { type: "string", fieldName: "scoring_mode" },
+    _language: { type: "string", fieldName: "language", length: 2 },
     _state: { type: MatchStateType, fieldName: "status" },
     _players: { type: "string[]", fieldName: "players" },
     _rounds: { kind: "embedded", entity: () => Round, array: true, fieldName: "rounds" },

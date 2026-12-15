@@ -1,5 +1,6 @@
 import { DomainError } from "../shared/domain-error";
 import type { Difficulty } from "./difficulty";
+import type { Language } from "./language";
 import type { Answer } from "./question-type/answer";
 import type { QuestionType } from "./question-type/question-type";
 
@@ -13,6 +14,7 @@ export class Question {
     readonly text: string,
     readonly difficulty: Difficulty,
     readonly type: QuestionType,
+    readonly language: Language = "DE",
   ) {}
 
   get timeLimitMs(): number {

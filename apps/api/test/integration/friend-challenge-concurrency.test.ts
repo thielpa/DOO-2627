@@ -3,6 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { AcceptFriendChallenge } from "../../src/application/accept-friend-challenge";
 import { DeclineFriendChallenge } from "../../src/application/decline-friend-challenge";
 import { InviteFriend } from "../../src/application/invite-friend";
+import { Transactional } from "../../src/application/transactional";
 import type { FriendChallengeRepository, Match, MatchRepository } from "../../src/domain";
 import { DEFAULT_TURN_TIMEOUT_MS, DomainError, FriendChallenge, Player } from "../../src/domain";
 import { MikroOrmTransaction } from "../../src/infrastructure/persistence/mikro-orm-transaction";
@@ -111,13 +112,15 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
     testRunId: string,
     failAfterInsert = false,
   ) {
-    return new AcceptFriendChallenge(
-      new MikroOrmFriendChallengeRepository(em),
-      players,
-      matchRepository(em, testRunId, failAfterInsert),
+    return new Transactional(
+      new AcceptFriendChallenge(
+        new MikroOrmFriendChallengeRepository(em),
+        players,
+        matchRepository(em, testRunId, failAfterInsert),
+        () => new Date("2026-11-15T13:00:00Z"),
+        DEFAULT_TURN_TIMEOUT_MS,
+      ),
       new MikroOrmTransaction(em),
-      () => new Date("2026-11-15T13:00:00Z"),
-      DEFAULT_TURN_TIMEOUT_MS,
     );
   }
 
@@ -137,11 +140,9 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
     const { challenger, challenged } = await createPlayers();
     const makeInvite = () => {
       const em = requestEntityManager();
-      return new InviteFriend(
-        players,
-        new MikroOrmFriendChallengeRepository(em),
+      return new Transactional(
+        new InviteFriend(players, new MikroOrmFriendChallengeRepository(em), () => new Date()),
         new MikroOrmTransaction(em),
-        () => new Date(),
       );
     };
     const results = await Promise.allSettled([
@@ -159,11 +160,9 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
     const { challenger, challenged } = await createPlayers();
     const makeInvite = () => {
       const em = requestEntityManager();
-      return new InviteFriend(
-        players,
-        new MikroOrmFriendChallengeRepository(em),
+      return new Transactional(
+        new InviteFriend(players, new MikroOrmFriendChallengeRepository(em), () => new Date()),
         new MikroOrmTransaction(em),
-        () => new Date(),
       );
     };
     const results = await Promise.allSettled([
@@ -197,11 +196,13 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
     const testRunId = crypto.randomUUID();
     const accept = acceptUseCase(requestEntityManager(), testRunId);
     const declineEm = requestEntityManager();
-    const decline = new DeclineFriendChallenge(
-      new MikroOrmFriendChallengeRepository(declineEm),
-      players,
+    const decline = new Transactional(
+      new DeclineFriendChallenge(
+        new MikroOrmFriendChallengeRepository(declineEm),
+        players,
+        () => new Date("2026-11-15T13:00:00Z"),
+      ),
       new MikroOrmTransaction(declineEm),
-      () => new Date("2026-11-15T13:00:00Z"),
     );
     const results = await Promise.allSettled([
       accept.execute(challenge.id, challenged.id),
@@ -248,13 +249,15 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
         throw new Error("simulated challenge persistence failure");
       },
     };
-    const useCase = new AcceptFriendChallenge(
-      repository,
-      players,
-      matchRepository(em, testRunId),
+    const useCase = new Transactional(
+      new AcceptFriendChallenge(
+        repository,
+        players,
+        matchRepository(em, testRunId),
+        () => new Date("2026-11-15T13:00:00Z"),
+        DEFAULT_TURN_TIMEOUT_MS,
+      ),
       new MikroOrmTransaction(em),
-      () => new Date("2026-11-15T13:00:00Z"),
-      DEFAULT_TURN_TIMEOUT_MS,
     );
     await expect(useCase.execute(challenge.id, challenged.id)).rejects.toThrow(
       "simulated challenge persistence failure",

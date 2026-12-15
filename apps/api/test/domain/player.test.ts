@@ -10,6 +10,17 @@ describe("Player", () => {
     expect(player.passwordHash).toBe("argon-hash");
   });
 
+  it("defaults existing and new players to German and allows choosing English", () => {
+    const player = Player.create("player-1", "alice", "argon-hash");
+    expect(player.activeLanguage).toBe("DE");
+
+    player.chooseLanguage("EN");
+
+    expect(player.activeLanguage).toBe("EN");
+    player.chooseLanguage("DE");
+    expect(player.activeLanguage).toBe("DE");
+  });
+
   it("rejects an empty ID", () => {
     expect(() => Player.create("", "alice", "argon-hash")).toThrow(DomainError);
   });

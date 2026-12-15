@@ -1,5 +1,11 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { type GameMode, Lobby, type LobbyRepository } from "../../../domain";
+import {
+  type GameMode,
+  Lobby,
+  type LobbyRepository,
+  type OpenLobbyFor,
+  type SearchingLobbyOf,
+} from "../../../domain";
 
 // Queries use the mapped field names (`_status` etc.) because the domain keeps them private.
 export class MikroOrmLobbyRepository implements LobbyRepository {
@@ -14,23 +20,24 @@ export class MikroOrmLobbyRepository implements LobbyRepository {
     await this.em.execute("select pg_advisory_xact_lock(hashtext(?))", [`matchmaking:${mode}`]);
   }
 
-  findOpenFor(mode: GameMode, excludingPlayerId: string): Promise<Lobby | null> {
+  findOpenFor(specification: OpenLobbyFor): Promise<Lobby | null> {
     return this.em.findOne(
       Lobby,
       {
-        _mode: mode,
+        _mode: specification.mode,
+        _language: specification.language,
         _status: "SEARCHING",
-        $not: { _players: { $contains: [excludingPlayerId] } },
+        $not: { _players: { $contains: [specification.excludingPlayerId] } },
       } as object,
       // The player who has waited longest gets the opponent first.
       { orderBy: { _createdAt: "asc" } as object },
     );
   }
 
-  findSearchingBy(playerId: string): Promise<Lobby | null> {
+  findSearchingBy(specification: SearchingLobbyOf): Promise<Lobby | null> {
     return this.em.findOne(Lobby, {
       _status: "SEARCHING",
-      _players: { $contains: [playerId] },
+      _players: { $contains: [specification.playerId] },
     } as object);
   }
 

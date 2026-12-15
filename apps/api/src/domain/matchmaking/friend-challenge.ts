@@ -67,12 +67,12 @@ export class FriendChallenge {
     return this._respondedAt;
   }
 
-  accept(at: Date): void {
-    this.respond("ACCEPTED", at);
+  accept(playerId: string, at: Date): void {
+    this.respond("ACCEPTED", playerId, at);
   }
 
-  decline(at: Date): void {
-    this.respond("DECLINED", at);
+  decline(playerId: string, at: Date): void {
+    this.respond("DECLINED", playerId, at);
   }
 
   toJSON(): FriendChallengeJson {
@@ -86,9 +86,13 @@ export class FriendChallenge {
     };
   }
 
-  private respond(status: "ACCEPTED" | "DECLINED", at: Date): void {
+  private respond(status: "ACCEPTED" | "DECLINED", playerId: string, at: Date): void {
     if (this._status !== "PENDING") {
       throw new DomainError("CONFLICT", "Challenge has already been resolved");
+    }
+    if (this._challengedPlayerId !== playerId) {
+      const action = status === "ACCEPTED" ? "accept" : "decline";
+      throw new DomainError("NOT_ALLOWED", `Only the invited Player may ${action} this challenge`);
     }
     if (!Number.isFinite(at.getTime()) || at.getTime() < this._createdAt.getTime()) {
       throw new DomainError(

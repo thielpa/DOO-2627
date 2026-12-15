@@ -1,4 +1,5 @@
 import type { Difficulty } from "../catalog/difficulty";
+import type { Language } from "../catalog/language";
 import { ANSWER_GRACE_MS, type Question } from "../catalog/question";
 import type { Answer } from "../catalog/question-type/answer";
 import type { GameMode } from "../matchmaking/game-mode";
@@ -15,6 +16,7 @@ export const DEFAULT_TURN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 export interface MatchOptions {
   roundCount?: number;
+  language?: Language;
   /** How long a player has for their turn before they lose the match. */
   turnTimeoutMs?: number;
 }
@@ -39,6 +41,7 @@ export class Match {
     private readonly _players: string[],
     private readonly _rounds: Round[],
     private readonly _turnTimeoutMs: number,
+    private readonly _language: Language,
   ) {}
 
   /** Creates an UPCOMING match; nobody can play until it is started. */
@@ -51,6 +54,7 @@ export class Match {
     {
       roundCount = DEFAULT_ROUND_COUNT,
       turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS,
+      language = "DE",
     }: MatchOptions = {},
   ): Match {
     if (players[0] === players[1]) {
@@ -67,7 +71,16 @@ export class Match {
       { length: roundCount },
       (_, i) => new Round(i + 1, players[i % 2] as string),
     );
-    return new Match(id, mode, difficulty, scoringMode, [...players], rounds, turnTimeoutMs);
+    return new Match(
+      id,
+      mode,
+      difficulty,
+      scoringMode,
+      [...players],
+      rounds,
+      turnTimeoutMs,
+      language,
+    );
   }
 
   get id(): string {
@@ -80,6 +93,10 @@ export class Match {
 
   get difficulty(): Difficulty {
     return this._difficulty;
+  }
+
+  get language(): Language {
+    return this._language;
   }
 
   get scoringMode(): ScoringMode {

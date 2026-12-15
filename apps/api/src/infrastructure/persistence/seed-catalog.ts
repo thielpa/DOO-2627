@@ -1,3 +1,5 @@
+import type { Language } from "../../domain";
+
 export type MultipleChoiceSeed = [
   question: string,
   correct: string,
@@ -17,6 +19,7 @@ export interface WordOrderSeed {
 export interface CatalogCategory {
   id: string;
   name: string;
+  language: Language;
   multipleChoice: MultipleChoiceSeed[];
   textEntry: TextEntrySeed[];
   wordOrder: WordOrderSeed[];
@@ -28,6 +31,7 @@ export const catalog: CatalogCategory[] = [
   {
     id: "food",
     name: "Food & Drink",
+    language: "DE",
     multipleChoice: [
       [
         'Translate: "Ich hätte gern ein Glas Wasser ohne Kohlensäure."',
@@ -112,6 +116,7 @@ export const catalog: CatalogCategory[] = [
   {
     id: "travel",
     name: "Travel",
+    language: "DE",
     multipleChoice: [
       ['Complete: "Wir fahren morgen ___ Berlin."', "nach", "zu", "in", "bei"],
       [
@@ -190,6 +195,7 @@ export const catalog: CatalogCategory[] = [
   {
     id: "everyday",
     name: "Everyday Life",
+    language: "DE",
     multipleChoice: [
       [
         'Which reply fits "Wie geht es Ihnen?" in a formal situation?',
@@ -275,6 +281,144 @@ export const catalog: CatalogCategory[] = [
     wordOrder: [
       { text: 'Put in order: "I get up at seven."', sentence: "Ich stehe um sieben Uhr auf" },
       { text: 'Put in order: "Tomorrow I have no time."', sentence: "Morgen habe ich keine Zeit" },
+    ],
+  },
+  {
+    id: "en-food",
+    name: "Food & Drink",
+    language: "EN",
+    multipleChoice: [
+      [
+        'Translate into English: "Eu gostaria de um copo de água, por favor."',
+        "I would like a glass of water, please.",
+        "I like a glass water, please.",
+        "I would liking water, please.",
+        "I have a glass of water, please.",
+      ],
+      [
+        'Complete: "She ___ breakfast at seven every morning."',
+        "has",
+        "have",
+        "having",
+        "had have",
+      ],
+      [
+        'What does "piece of cake" mean?',
+        "Something very easy.",
+        "A very expensive meal.",
+        "A kind of bread.",
+        "A birthday party.",
+      ],
+      [
+        "Which sentence is correct?",
+        "There are some apples on the table.",
+        "There is some apples on the table.",
+        "There are an apple on the table.",
+        "There be apples on the table.",
+      ],
+      ['Choose the opposite of "sweet".', "sour", "salty", "fresh", "soft"],
+    ],
+    textEntry: [
+      { text: 'Type the past tense of "eat".', accepted: ["ate"] },
+      { text: 'Type the plural of "potato".', accepted: ["potatoes"] },
+      {
+        text: 'Complete with one word: "Could I have the ___, please? I would like to pay."',
+        accepted: ["bill", "check"],
+      },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "Eu gostaria de um café."', sentence: "I would like a coffee" },
+      {
+        text: 'Put in order: "O que gostaria de beber?"',
+        sentence: "What would you like to drink",
+      },
+    ],
+  },
+  {
+    id: "en-travel",
+    name: "Travel",
+    language: "EN",
+    multipleChoice: [
+      [
+        'Translate into English: "Onde fica a estação de comboios?"',
+        "Where is the train station?",
+        "When is the train station?",
+        "How does the train station?",
+        "Why is the train station?",
+      ],
+      ['Complete: "We arrived ___ the airport at noon."', "at", "in", "to", "on"],
+      [
+        'What does "a round trip" mean?',
+        "A journey to a place and back.",
+        "A trip around a city on foot.",
+        "A journey with no destination.",
+        "A trip that takes one hour.",
+      ],
+      [
+        "Which sentence is correct?",
+        "My flight leaves at six tomorrow.",
+        "My flight leave at six tomorrow.",
+        "My flight leaving at six tomorrow.",
+        "My flight leaves in six tomorrow.",
+      ],
+      [
+        "Choose the word for a place where trains stop.",
+        "platform",
+        "harbour",
+        "runway",
+        "junction",
+      ],
+    ],
+    textEntry: [
+      { text: 'Type the past tense of "fly".', accepted: ["flew"] },
+      { text: 'Translate into English: "o bilhete"', accepted: ["the ticket"] },
+      { text: 'Complete with one word: "Our train leaves ___ platform 4."', accepted: ["from"] },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "Quando parte o comboio?"', sentence: "When does the train leave" },
+      { text: 'Put in order: "Estou à procura do hotel."', sentence: "I am looking for the hotel" },
+    ],
+  },
+  {
+    id: "en-everyday",
+    name: "Everyday Life",
+    language: "EN",
+    multipleChoice: [
+      [
+        'Translate into English: "Podes ajudar-me, por favor?"',
+        "Can you help me, please?",
+        "Do you can help me, please?",
+        "Can help me you, please?",
+        "Are you help me, please?",
+      ],
+      ['Complete: "They ___ watching a film right now."', "are", "is", "be", "was"],
+      [
+        'What does "How are you doing?" mean?',
+        "How are you?",
+        "What work do you do?",
+        "Where are you going?",
+        "What did you make?",
+      ],
+      [
+        "Which sentence is correct?",
+        "I have lived here for two years.",
+        "I live here since two years.",
+        "I am living here for two years ago.",
+        "I have live here two years.",
+      ],
+      ['Choose the past tense of "buy".', "bought", "buyed", "brought", "buys"],
+    ],
+    textEntry: [
+      { text: 'Type the past tense of "go".', accepted: ["went"] },
+      { text: 'Translate into English: "o fim de semana"', accepted: ["the weekend"] },
+      {
+        text: 'Translate into English: "muito obrigado"',
+        accepted: ["thank you very much", "thanks a lot", "many thanks"],
+      },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "Onde moras?"', sentence: "Where do you live" },
+      { text: 'Put in order: "Que horas são?"', sentence: "What time is it" },
     ],
   },
 ];
