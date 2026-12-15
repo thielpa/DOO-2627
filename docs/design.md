@@ -741,7 +741,7 @@ idempotent. For the client we follow Anubhav, [_System Design Day 14: Polling �
 Communication Pattern in Distributed Systems_](https://medium.com/@anubhav020909/system-design-day-14-polling-the-simplest-communication-pattern-in-distributed-systems-ebd78057e9eb)
 (Medium, 29/12/2025): fixed-interval polling is simple and plain HTTP, and it fits infrequent
 updates, no strict real-time need and moderate scale. How each pattern appears in the code is in
-5.9 to 5.13. The smaller implementation decisions (D1 to D9), each with the options considered, are
+5.9 to 5.11. The smaller implementation decisions (D1 to D9), each with the options considered, are
 recorded in [`decisions/notification.md`](decisions/notification.md).
 
 The Match context publishes domain events; this context only listens to them. A Biome lint rule
@@ -1672,7 +1672,7 @@ sequenceDiagram
   prevents double sends but not the cursor race of [D9](decisions/notification.md).
 
 _Alternatives:_ _transaction log tailing_ (no polling delay, but needs CDC tooling and
-infrastructure); sending from the handler (simple, but not atomic); a message broker (see the alternatives in 5.13).
+infrastructure); sending from the handler (simple, but not atomic); a message broker (alternative C in 4.3).
 
 ### 5.10 A repeated event must not duplicate a notification nor abort the match — Idempotent Consumer
 
@@ -1733,73 +1733,7 @@ _Alternatives:_ a check in code plus the constraint (race, see above); a _savepo
 the dispatcher, which the dispatcher does not do and would put a rule of the Notification context
 into the Match infrastructure (option B in [D5](decisions/notification.md#d5-idempotency)).
 
-### 5.11 New channels without changing the relay — Ports and Adapters (senders chosen by channel)
-
-#### Problem in context
-
-Today a notification is only shown in the bell, but e-mail or push are the likely next channels.
-The relay must not know how a channel works, and adding one must not change the rules that create
-notifications.
-
-#### The pattern: selection and implementation
-
-**Pattern and rationale.** [_Ports and Adapters_](https://alistair.cockburn.us/hexagonal-architecture/) (Cockburn): the domain declares the interface it
-needs (`DeliverySender`), the outer layers implement it. Each sender is a _Strategy_ for one
-channel, and the relay selects it by data, the `channel` of the delivery. It is Strategy-like
-because there is no separate context class: the relay itself is the context, and the selection is
-a lookup in a list of senders, not a configured object.
-
-**Mapping to the implementation.**
-
-| Pattern role     | Concrete implementation                                                                                       | Explanation                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Port             | [`DeliverySender`](../apps/api/src/domain/notification/delivery-sender.ts#L11): `channel` and `send(request)` | In the domain; the request carries the idempotency key and the notification.                            |
-| Adapter, current | [`InAppSender`](../apps/api/src/application/notification/in-app-sender.ts#L7)                                 | "Sending" is making the notification visible; it always succeeds.                                       |
-| Adapter, future  | `EmailSender` (not implemented)                                                                               | Would call the external Notification Provider of the component diagram.                                 |
-| Context          | [`RelayPendingDeliveries`](../apps/api/src/application/notification/relay-pending-deliveries.ts#L18)          | Finds the sender with `senders.find(s => s.channel === delivery.channel)`; none means a failed attempt. |
-| Configuration    | [`createNotificationUseCases`](../apps/api/src/application/notification/index.ts#L35), option `senders`       | Defaults to the in-app sender only.                                                                     |
-
-**Illustration:** structure.
-
-```mermaid
-classDiagram
-  direction LR
-  class DeliverySender {
-    <<interface>>
-    +channel: DeliveryChannel
-    +send(request) void
-  }
-  class InAppSender
-  class EmailSender {
-    <<future>>
-  }
-  class RelayPendingDeliveries {
-    +execute() RelayResult
-  }
-  class Delivery {
-    +channel
-    +status
-    +attempts
-  }
-  InAppSender ..|> DeliverySender
-  EmailSender ..|> DeliverySender
-  RelayPendingDeliveries --> DeliverySender : by channel
-  RelayPendingDeliveries ..> Delivery : claims
-```
-
-#### Consequences and alternatives
-
-- **+** A new channel is a new class and an entry in the list of senders; the handlers, the model
-  and the relay do not change.
-- **+** The relay is tested with a fake sender that fails.
-- **−** One more interface, and the only adapter today does nothing, so the port is not yet proven
-  by a second implementation.
-- **−** Channels share the retry policy of the relay. E-mail may need its own (see [D4](decisions/notification.md#d4-message-relay-and-retries)).
-
-_Alternatives:_ an `if (channel === "EMAIL")` in the relay (simple, but every channel changes it);
-a full Strategy with a registry class (more structure than two channels need).
-
-### 5.12 One consistency unit for a notification and its deliveries — Aggregate and Repository
+### 5.11 One consistency unit for a notification and its deliveries — Aggregate and Repository
 
 #### Problem in context
 
@@ -1868,72 +1802,6 @@ classDiagram
 _Alternatives:_ `Delivery` as an aggregate of its own (the relay would not be able to update the
 visible time of the notification in the same step); one table with the channel state in JSON (no
 queries for the relay).
-
-### 5.13 Keeping the bell up to date — fixed-interval polling with cursor
-
-#### Problem in context
-
-The client must show a new notification within a few seconds. There is no push connection to
-the browser, and the update frequency is low: a few notifications per match.
-
-#### The pattern: selection and implementation
-
-**Pattern and rationale.** _Fixed-interval polling_ ([Anubhav](https://medium.com/@anubhav020909/system-design-day-14-polling-the-simplest-communication-pattern-in-distributed-systems-ebd78057e9eb)): the client asks at a constant
-interval, here every 5 s, which is far from the 300 ms "short polling" anti-pattern. A _cursor_
-makes each request return only what is new, so the common answer (nothing new) is small. The client
-is kept lean: merge, deduplicate, and resynchronise fully on focus and after marking as read.
-
-**Mapping to the implementation.**
-
-| Pattern role     | Concrete implementation                                                                                                                                                     | Explanation                                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Polling endpoint | [`notificationRoutes`](../apps/api/src/http/routes/notifications.ts#L15) `GET /`, [`ListNotifications`](../apps/api/src/application/notification/list-notifications.ts#L33) | Returns `{ items, unreadCount, cursor }`; `limit` 1 to 50, default 20.                                              |
-| Cursor           | [`encodeCursor` and `decodeCursor`](../apps/api/src/application/notification/cursor.ts#L6)                                                                                  | Opaque; `(sentAt, id)` of the newest item returned; oldest-first page after the cursor, newest first in the answer. |
-| Client policy    | [`useNotifications`](../apps/web/src/lib/notifications.ts#L69)                                                                                                              | 5 s interval, paused when hidden, error backoff up to 60 s, full resync on focus and after mark-read.               |
-| Cache bound      | `NOTIFICATIONS_PAGE_SIZE` = 20                                                                                                                                              | Equal to the server page size, so the cache never holds more than a full fetch.                                     |
-
-**Illustration:** behaviour. Most requests find nothing new, so the answer is small.
-
-```mermaid
-sequenceDiagram
-  participant W as :useNotifications (web)
-  participant A as GET /api/notifications
-  participant L as :ListNotifications
-  W->>+A: first request (no cursor)
-  A->>+L: execute(playerId)
-  L-->>-A: items, unreadCount, cursor c1
-  A-->>-W: 200
-  loop every 5 s while the tab is visible
-    W->>+A: ?since=c1
-    A->>+L: execute(playerId, since c1)
-    L-->>-A: [] or new items, cursor
-    A-->>-W: 200 (merged into the cache)
-  end
-  Note over W: when the tab gets focus again, or after "mark as read": one request without cursor
-```
-
-#### Consequences and alternatives
-
-- **+** Plain HTTP, no extra infrastructure, easy to test and to debug.
-- **+** The cursor keeps the idle answer small and a backlog is delivered without gaps.
-- **−** Constant traffic and a delay of up to 5 s (plus the relay cycle).
-- **−** With several relays a `sentAt` cursor can skip an item until the next focus resync ([D9](decisions/notification.md)).
-
-- **Alternatives considered and not adopted.**
-  - _ETag / conditional GET (`If-None-Match`):_ built first, then removed. The cursor already keeps
-    an idle poll small; the ETag needed server state and about doubled the client logic for a
-    negligible gain at our scale. Applying a pattern for its own sake can add more complexity than
-    it removes.
-  - _Long polling, SSE, WebSocket:_ the next step if scale or latency demand it; only the transport
-    changes, and the Real-Time Gateway (4.1) could host it.
-  - _Transaction log tailing:_ the other relay implementation of the Transactional Outbox; no
-    polling delay, but it needs CDC tooling.
-  - _Message broker (Kafka, RabbitMQ):_ would still need the outbox and adds operations; in-process
-    events and the database are enough in one deployable.
-  - _Jitter and adaptive polling:_ few clients and no synchronised start, so a fixed interval is
-    enough.
-  - _Periodic full resync on the client:_ replaced by a resync on focus and the accepted risk of
-    [D9](decisions/notification.md).
 
 ## 6. Existing code smells and possible refactorings
 
@@ -2355,7 +2223,7 @@ would rebuild the state from the status column _and_ the extra columns.
 
 | Artifact                         | Location                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------- |
-| This design document             | `docs/design.md` (4.3 change scenario, 5.9 to 5.13 patterns)              |
+| This design document             | `docs/design.md` (4.3 change scenario, 5.9 to 5.11 patterns)              |
 | Event contract (authoritative)   | `apps/api/src/domain/shared/events/`; subscriber side in `docs/events.md` |
 | Notification decisions (D1–D9)   | `docs/decisions/notification.md`                                          |
 | Domain model (draw.io XML)       | `docs/DomainModel.drawio`                                                 |
