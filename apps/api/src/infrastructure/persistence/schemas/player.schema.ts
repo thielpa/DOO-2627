@@ -7,6 +7,7 @@ export const PlayerSchema = privateStateSchema(Player, {
     _id: { type: "uuid", primary: true, fieldName: "id" },
     _username: { type: "string", fieldName: "username" },
     _passwordHash: { type: "string", fieldName: "password_hash" },
+    _activeLanguage: { type: "string", fieldName: "active_language", length: 2 },
   },
   uniques: [
     {

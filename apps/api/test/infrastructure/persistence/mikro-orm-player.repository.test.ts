@@ -117,5 +117,6 @@ describe("Player persistence schema", () => {
       expect.objectContaining({ name: "player_username_lower_unique" }),
     );
     expect(properties._passwordHash?.fieldName).toBe("password_hash");
+    expect(properties._activeLanguage?.fieldName).toBe("active_language");
   });
 });

@@ -1,6 +1,7 @@
 import { DomainError } from "../shared/domain-error";
 import type { AnswerOption } from "./answer-option";
 import type { Difficulty } from "./difficulty";
+import type { Language } from "./language";
 
 export const OPTIONS_PER_QUESTION = 4;
 /** Answers arriving slightly after the time limit still count, to absorb network latency. */
@@ -14,6 +15,7 @@ export class Question {
     readonly difficulty: Difficulty,
     readonly timeLimitMs: number,
     readonly options: AnswerOption[],
+    readonly language: Language = "DE",
   ) {
     if (options.length !== OPTIONS_PER_QUESTION) {
       throw new DomainError("CONFLICT", `Question ${id} needs ${OPTIONS_PER_QUESTION} options`);

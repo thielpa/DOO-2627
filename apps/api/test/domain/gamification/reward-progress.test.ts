@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { NO_COUNTS, RewardProgress } from "../../../src/domain";
-import { WinMatchesQuest } from "../../../src/domain/gamification/quest/win-matches-quest";
+import { DailyQuest } from "../../../src/domain/gamification/quest/daily-quest";
 import {
   FakeReward,
   finishedAt,
@@ -131,7 +131,7 @@ describe("RewardProgress.evaluate", () => {
 
 describe("RewardProgress.claim", () => {
   it("claims a completed quest once and raises RewardClaimed", () => {
-    const quest = WinMatchesQuest.create("quest-1", "2026-01-01");
+    const quest = DailyQuest.create("quest-1", "WIN_MATCHES", "2026-01-01");
     const progress = RewardProgress.start("progress-1", "alice", quest.id);
     progress.evaluate(quest, finishedMatch());
     progress.pullEvents();
@@ -160,7 +160,7 @@ describe("RewardProgress.claim", () => {
   });
 
   it("rejects claims before completion and for a different quest", () => {
-    const quest = WinMatchesQuest.create("quest-1", "2026-01-01");
+    const quest = DailyQuest.create("quest-1", "WIN_MATCHES", "2026-01-01");
     const progress = RewardProgress.start("progress-1", "alice", quest.id);
 
     expect(() => progress.claim(quest, finishedAt)).toThrow(
@@ -169,7 +169,7 @@ describe("RewardProgress.claim", () => {
     progress.evaluate(quest, finishedMatch());
     progress.pullEvents();
     expect(() =>
-      progress.claim(WinMatchesQuest.create("quest-2", "2026-01-01"), finishedAt),
+      progress.claim(DailyQuest.create("quest-2", "WIN_MATCHES", "2026-01-01"), finishedAt),
     ).toThrow("Reward progress does not belong to this daily quest");
   });
 });
