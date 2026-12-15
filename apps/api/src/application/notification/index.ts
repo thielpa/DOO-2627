@@ -1,6 +1,7 @@
 import type { DeliverySender, NotificationRepository } from "../../domain/notification";
 import type { MatchCompleted, MatchExpired, TurnPassed } from "../../domain/shared/events";
 import type { Transaction } from "../transaction";
+import { Transactional } from "../transactional";
 import { InAppSender } from "./in-app-sender";
 import { ListNotifications } from "./list-notifications";
 import { MarkNotificationRead } from "./mark-notification-read";
@@ -47,13 +48,18 @@ export function createNotificationUseCases(
   return {
     notificationEventHandlers,
     listNotifications: new ListNotifications(notifications),
-    markNotificationRead: new MarkNotificationRead(notifications, transaction, now),
-    relayPendingDeliveries: new RelayPendingDeliveries(
-      notifications,
-      options.senders ?? [new InAppSender()],
+    markNotificationRead: new Transactional(
+      new MarkNotificationRead(notifications, now),
       transaction,
-      now,
-      options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
+    ),
+    relayPendingDeliveries: new Transactional(
+      new RelayPendingDeliveries(
+        notifications,
+        options.senders ?? [new InAppSender()],
+        now,
+        options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
+      ),
+      transaction,
     ),
   };
 }
