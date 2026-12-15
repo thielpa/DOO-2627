@@ -5,7 +5,8 @@ import type { DailyQuestKind } from "../../../../domain/gamification/quest/daily
 export class DailyQuestRecord {
   id!: string;
   playerId!: string;
-  validOn!: Date;
+  /** Written as a Date; read back from Postgres as a "YYYY-MM-DD" string. */
+  validOn!: Date | string;
   questType!: DailyQuestKind;
 }
 
