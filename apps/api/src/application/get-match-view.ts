@@ -46,7 +46,7 @@ export class GetMatchView {
     if (!match) throw new DomainError("NOT_FOUND", "Match not found");
     match.assertParticipant(playerId);
 
-    const categories = await this.categories.all();
+    const categories = await this.categories.forLanguage(match.language);
     const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
 
     return {

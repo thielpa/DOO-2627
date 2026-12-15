@@ -1,10 +1,19 @@
 import { MikroORM } from "@mikro-orm/postgresql";
-import { AnswerOption, Badge, Category, Lobby, Match, Question } from "../../domain";
+import {
+  AnswerOption,
+  Badge,
+  Category,
+  Lobby,
+  Match,
+  MultipleChoice,
+  Question,
+  type QuestionType,
+  TextEntry,
+  WordOrder,
+} from "../../domain";
 import config from "./mikro-orm.config";
 import { badgesToSeed } from "./seed-badges";
 import { catalog } from "./seed-catalog";
-
-const TIME_LIMIT_MS = 10_000;
 
 function shuffle<T>(items: T[]): T[] {
   return items
@@ -28,22 +37,33 @@ if (shouldReset) {
   console.log("Deleted lobbies, matches and the question catalog.");
 }
 
-if ((await em.count(Category)) > 0) {
-  console.log("Catalog already seeded, nothing to do. Use --reset to replace it.");
-} else {
-  for (const { id, name, entries } of catalog) {
-    em.persist(new Category(id, name));
-    for (const [text, correct, ...wrong] of entries) {
+const existingCategories = await em.find(Category, { id: { $in: catalog.map(({ id }) => id) } });
+const existingCategoryIds = new Set(existingCategories.map(({ id }) => id));
+let seededCategories = 0;
+for (const { id, name, language, multipleChoice, textEntry, wordOrder } of catalog) {
+  if (!existingCategoryIds.has(id)) {
+    const question = (text: string, type: QuestionType) =>
+      new Question(crypto.randomUUID(), id, text, "EASY", type, language);
+
+    em.persist(new Category(id, name, language));
+    for (const [text, correct, ...wrong] of multipleChoice) {
       const options = shuffle([
         new AnswerOption(crypto.randomUUID(), correct, true),
         ...wrong.map((option) => new AnswerOption(crypto.randomUUID(), option, false)),
       ]);
-      em.persist(new Question(crypto.randomUUID(), id, text, "EASY", TIME_LIMIT_MS, options));
+      em.persist(question(text, new MultipleChoice(options)));
     }
+    for (const { text, accepted } of textEntry) {
+      em.persist(question(text, new TextEntry(accepted)));
+    }
+    for (const { text, sentence } of wordOrder) {
+      em.persist(question(text, new WordOrder(sentence.split(" "))));
+    }
+    seededCategories += 1;
   }
-  await em.flush();
-  console.log(`Seeded ${catalog.length} categories.`);
 }
+await em.flush();
+console.log(`Seeded ${seededCategories} categories (${existingCategoryIds.size} existed already).`);
 
 // Badges are seeded on their own, only the missing ones, so `--reset` leaves them (and the
 // progress players made towards them) alone.

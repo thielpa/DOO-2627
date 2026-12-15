@@ -1,40 +1,30 @@
-import type { DailyQuestRepository } from "../../../domain";
 import {
-  CorrectAnswersQuest,
-  PlayMatchesQuest,
-  WinMatchesQuest,
+  DAILY_QUEST_DEFINITIONS,
+  DailyQuest,
+  type DailyQuestKind,
+  type DailyQuestRepository,
 } from "../../../domain";
-import type { DailyQuest } from "../../../domain/gamification/quest/daily-quest";
-import type { Transaction } from "../../transaction";
 
-const questFactories = [
-  { type: "PLAY_MATCHES", create: (id: string, validOn: string) => PlayMatchesQuest.create(id, validOn) },
-  { type: "WIN_MATCHES", create: (id: string, validOn: string) => WinMatchesQuest.create(id, validOn) },
-  { type: "CORRECT_ANSWERS", create: (id: string, validOn: string) => CorrectAnswersQuest.create(id, validOn) },
-] as const;
-const questOrder = new Map(questFactories.map(({ type }, index) => [type, index]));
+const questOrder = new Map<DailyQuestKind, number>(
+  DAILY_QUEST_DEFINITIONS.map(({ questType }, index) => [questType, index]),
+);
 
 /** Lazily creates the complete daily set once for a player and UTC date. */
 export class EnsureDailyQuests {
-  constructor(
-    private readonly quests: DailyQuestRepository,
-    private readonly transaction: Transaction,
-  ) {}
+  constructor(private readonly quests: DailyQuestRepository) {}
 
-  execute(playerId: string, validOn: string): Promise<DailyQuest[]> {
-    return this.transaction.run(async () => {
-      await this.quests.lockPlayerOnDate(playerId, validOn);
-      const existing = await this.quests.forPlayerOn(playerId, validOn);
-      const existingTypes = new Set(existing.map((quest) => quest.questType));
-      const missing = questFactories
-        .filter(({ type }) => !existingTypes.has(type))
-        .map(({ create }) => create(crypto.randomUUID(), validOn));
+  async execute(playerId: string, validOn: string): Promise<DailyQuest[]> {
+    await this.quests.lockPlayerOnDate(playerId, validOn);
+    const existing = await this.quests.forPlayerOn(playerId, validOn);
+    const existingTypes = new Set(existing.map((quest) => quest.questType));
+    const missing = DAILY_QUEST_DEFINITIONS.filter(
+      ({ questType }) => !existingTypes.has(questType),
+    ).map(({ questType }) => DailyQuest.create(crypto.randomUUID(), questType, validOn));
 
-      await this.quests.saveForPlayerOn(playerId, validOn, missing);
-      return [...existing, ...missing].sort(
-        (left, right) =>
-          (questOrder.get(left.questType) ?? 0) - (questOrder.get(right.questType) ?? 0),
-      );
-    });
+    await this.quests.saveForPlayerOn(playerId, validOn, missing);
+    return [...existing, ...missing].sort(
+      (left, right) =>
+        (questOrder.get(left.questType) ?? 0) - (questOrder.get(right.questType) ?? 0),
+    );
   }
 }

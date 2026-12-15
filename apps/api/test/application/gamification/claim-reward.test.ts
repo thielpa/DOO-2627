@@ -1,16 +1,17 @@
 import { describe, expect, it } from "bun:test";
 import { ClaimReward } from "../../../src/application/gamification/daily-quest/claim-reward";
 import type { Transaction } from "../../../src/application/transaction";
+import { Transactional } from "../../../src/application/transactional";
 import {
+  type DailyQuestRepository,
+  type DomainEvent,
   FinishedMatch,
   RankedScoring,
   RewardProgress,
-  type DailyQuestRepository,
-  type DomainEvent,
   type RewardProgressRepository,
   type Score,
 } from "../../../src/domain";
-import { WinMatchesQuest } from "../../../src/domain/gamification/quest/win-matches-quest";
+import { DailyQuest } from "../../../src/domain/gamification/quest/daily-quest";
 
 const now = new Date("2026-03-10T20:00:00.000Z");
 const playerId = "00000000-0000-4000-8000-000000000001";
@@ -21,7 +22,11 @@ function cloneProgress(progress: RewardProgress): RewardProgress {
 }
 
 function setUp({ completed = true, failScoreSave = false } = {}) {
-  const quest = WinMatchesQuest.create("00000000-0000-4000-8000-000000000101", "2026-03-10");
+  const quest = DailyQuest.create(
+    "00000000-0000-4000-8000-000000000101",
+    "WIN_MATCHES",
+    "2026-03-10",
+  );
   const progress = RewardProgress.start("progress-1", playerId, quest.id);
   if (completed) {
     progress.evaluate(
@@ -51,9 +56,7 @@ function setUp({ completed = true, failScoreSave = false } = {}) {
   const rewardProgresses: RewardProgressRepository = {
     lockPlayer: async () => {},
     forPlayer: async (ownerId) =>
-      [...progressById.values()]
-        .filter((entry) => entry.playerId === ownerId)
-        .map(cloneProgress),
+      [...progressById.values()].filter((entry) => entry.playerId === ownerId).map(cloneProgress),
     save: async (...entries) => {
       for (const entry of entries) progressById.set(entry.id, cloneProgress(entry));
     },
@@ -101,13 +104,15 @@ function setUp({ completed = true, failScoreSave = false } = {}) {
       }
     },
   };
-  const claimReward = new ClaimReward(
-    dailyQuests,
-    rewardProgresses,
-    scoreRepository,
+  const claimReward = new Transactional(
+    new ClaimReward(
+      dailyQuests,
+      rewardProgresses,
+      scoreRepository,
+      { dispatch: async (raised) => void events.push(...raised) },
+      () => now,
+    ),
     transaction,
-    { dispatch: async (raised) => void events.push(...raised) },
-    () => now,
   );
 
   return { claimReward, events, progressById, quest, scores };
@@ -151,7 +156,9 @@ describe("ClaimReward", () => {
   it("rejects a claim before the quest is complete", async () => {
     const { claimReward, quest, scores } = setUp({ completed: false });
 
-    await expect(claimReward.execute(playerId, quest.id)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(claimReward.execute(playerId, quest.id)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
     expect(scores).toHaveLength(0);
   });
 
@@ -168,7 +175,9 @@ describe("ClaimReward", () => {
     const { claimReward, quest, scores } = setUp();
     await claimReward.execute(playerId, quest.id);
 
-    await expect(claimReward.execute(playerId, quest.id)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(claimReward.execute(playerId, quest.id)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
     expect(scores).toHaveLength(1);
   });
 
@@ -189,7 +198,9 @@ describe("ClaimReward", () => {
   it("rolls back the claimed state and score when score persistence fails", async () => {
     const { claimReward, events, progressById, quest, scores } = setUp({ failScoreSave: true });
 
-    await expect(claimReward.execute(playerId, quest.id)).rejects.toThrow("score persistence failed");
+    await expect(claimReward.execute(playerId, quest.id)).rejects.toThrow(
+      "score persistence failed",
+    );
 
     expect(progressById.get("progress-1")?.status).toBe("COMPLETED");
     expect(progressById.get("progress-1")?.claimedAt).toBeNull();

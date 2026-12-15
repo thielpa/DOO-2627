@@ -1,7 +1,6 @@
 import type { AppType } from "@languageduel/api";
 import { type ClientResponse, hc, type InferResponseType } from "hono/client";
 
-// Typed HTTP client. Session cookies authenticate API requests; identity comes from the backend session.
 export const api = hc<AppType>("/", {
   init: { credentials: "include" },
 });
@@ -16,11 +15,18 @@ export type AnswerResult = InferResponseType<
   (typeof api.api.matches)[":id"]["answers"]["$post"],
   200
 >;
+export type Answer = AnswerResult["solution"];
+// Without the tag, because the question already knows its kind.
+export type AnswerFields = Answer extends infer A
+  ? A extends unknown
+    ? Omit<A, "kind">
+    : never
+  : never;
 
 export type MyBadges = InferResponseType<typeof api.api.me.badges.$get, 200>;
 export type Leaderboard = InferResponseType<typeof api.api.leaderboard.$get, 200>;
+export type PlayerLanguage = InferResponseType<typeof api.api.me.language.$get, 200>;
 
-/** Resolves the JSON body of a successful response, throws the API's error message otherwise. */
 export async function unwrap<T>(request: Promise<ClientResponse<T>>): Promise<T> {
   const response = await request;
   if (!response.ok) {

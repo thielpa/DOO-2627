@@ -1,0 +1,30 @@
+import {
+  DomainError,
+  type Language,
+  type LobbyRepository,
+  type PlayerRepository,
+  SearchingLobbyOf,
+} from "../domain";
+
+export class ChooseLanguage {
+  constructor(
+    private readonly players: PlayerRepository,
+    private readonly lobbies: LobbyRepository,
+  ) {}
+
+  async execute(playerId: string, language: Language): Promise<Language> {
+    // Serialize against matchmaking so a waiting lobby changes language atomically with its Player.
+    await this.lobbies.lockMatchmaking("SOLO_RANDOM");
+    const player = await this.players.byId(playerId);
+    if (!player) throw new DomainError("NOT_FOUND", "Player not found");
+    player.chooseLanguage(language);
+    await this.players.save(player);
+
+    const lobby = await this.lobbies.findSearchingBy(new SearchingLobbyOf(playerId));
+    if (lobby && lobby.language !== language) {
+      lobby.changeLanguage(language);
+      await this.lobbies.save(lobby);
+    }
+    return player.activeLanguage;
+  }
+}

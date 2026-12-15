@@ -1,5 +1,6 @@
 import {
   type GameMode,
+  type Language,
   type Match,
   Match as MatchAggregate,
   type MatchRepository,
@@ -14,9 +15,11 @@ export async function createStartedMatch(
   scoringMode: ScoringMode,
   startedAt: Date,
   turnTimeoutMs: number,
+  language: Language = "DE",
 ): Promise<Match> {
   const match = MatchAggregate.create(crypto.randomUUID(), players, mode, "EASY", scoringMode, {
     turnTimeoutMs,
+    language,
   });
   match.start(startedAt);
   await matches.save(match);

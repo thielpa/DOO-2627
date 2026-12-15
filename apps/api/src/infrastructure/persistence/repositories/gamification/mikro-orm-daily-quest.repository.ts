@@ -1,11 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import type { DailyQuest, DailyQuestRepository } from "../../../../domain";
-import {
-  CorrectAnswersQuest,
-  PlayMatchesQuest,
-  WinMatchesQuest,
-} from "../../../../domain";
-import { DailyQuestRecord, type DailyQuestKind } from "../../schemas/gamification/daily-quest.schema";
+import { DailyQuest, type DailyQuestRepository, UtcDay } from "../../../../domain";
+import { DailyQuestRecord } from "../../schemas/gamification/daily-quest.schema";
 
 export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
   constructor(private readonly em: EntityManager) {}
@@ -48,15 +43,14 @@ export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
 }
 
 function dateFromUtcDay(validOn: string): Date {
-  return new Date(`${validOn}T00:00:00.000Z`);
+  return UtcDay.fromString(validOn).toDate();
 }
 
 function toDomain(record: DailyQuestRecord): DailyQuest {
-  const validOn = record.validOn.toISOString().slice(0, 10);
-  const createByType: Record<DailyQuestKind, (id: string, date: string) => DailyQuest> = {
-    PLAY_MATCHES: PlayMatchesQuest.create,
-    WIN_MATCHES: WinMatchesQuest.create,
-    CORRECT_ANSWERS: CorrectAnswersQuest.create,
-  };
-  return createByType[record.questType](record.id, validOn);
+  // Postgres returns a `date` column as a "YYYY-MM-DD" string, not as a Date.
+  const validOn =
+    typeof record.validOn === "string"
+      ? UtcDay.fromString(record.validOn).toString()
+      : UtcDay.fromInstant(record.validOn).toString();
+  return DailyQuest.create(record.id, record.questType, validOn);
 }

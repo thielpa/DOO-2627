@@ -25,6 +25,9 @@ function stubApi(routes: Record<string, Handler>) {
     if ((init?.method ?? "GET") === "GET" && path === "/auth/me") {
       return Response.json({ id: "player-1", username: "alice" });
     }
+    if ((init?.method ?? "GET") === "GET" && path === "/api/me/language") {
+      return Response.json({ language: "DE" });
+    }
     if ((init?.method ?? "GET") === "GET" && path === "/api/matches") return Response.json([]);
     if ((init?.method ?? "GET") === "GET" && path === "/api/friend-challenges") {
       return Response.json({ incoming: [], outgoing: [] });
@@ -59,10 +62,27 @@ function renderAt(path: string, authenticated = true) {
   );
 }
 
+it("loads the player's language and persists a new selection", async () => {
+  const fetch = stubApi({ "PUT /api/me/language": () => ({ language: "EN" }) });
+  renderAt("/");
+
+  const picker = (await screen.findByLabelText("Practice language")) as HTMLSelectElement;
+  expect(picker.value).toBe("DE");
+  fireEvent.change(picker, { target: { value: "EN" } });
+
+  expect(await screen.findByText("Practice language updated.")).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.some(
+      ([input, init]) => String(input).includes("/api/me/language") && init?.method === "PUT",
+    ),
+  ).toBe(true);
+});
+
 const summary: MatchSummary = {
   id: "m1",
   status: "STARTED",
   difficulty: "MEDIUM",
+  language: "DE",
   startedAt: "2026-11-05T10:00:00.000Z",
   isYourTurn: true,
   turnDeadline: new Date(Date.now() + 5 * 60 * 60 * 1000 + 60_000).toISOString(),
@@ -84,6 +104,7 @@ const question = {
   text: 'What is "das Brot" in English?',
   timeLimitMs: 20_000,
   remainingMs: 20_000,
+  kind: "MULTIPLE_CHOICE",
   options: [
     { id: "o1", text: "bread" },
     { id: "o2", text: "butter" },
@@ -465,7 +486,11 @@ it("reveals the correct answer after answering", async () => {
       },
     }),
     "POST /api/matches/m1/questions/next": () => question,
-    "POST /api/matches/m1/answers": () => ({ isCorrect: false, correctOptionId: "o1" }),
+    "POST /api/matches/m1/answers": () => ({
+      verdict: "WRONG",
+      given: { kind: "MULTIPLE_CHOICE", optionId: "o2" },
+      solution: { kind: "MULTIPLE_CHOICE", optionId: "o1" },
+    }),
   });
   renderAt("/matches/m1");
 
@@ -476,10 +501,111 @@ it("reveals the correct answer after answering", async () => {
   // Only the choice is sent; the server measures the time needed.
   expect(fetch).toHaveBeenCalledWith(
     expect.stringContaining("/api/matches/m1/answers"),
-    expect.objectContaining({ body: JSON.stringify({ questionId: "q1", optionId: "o2" }) }),
+    expect.objectContaining({
+      body: JSON.stringify({
+        questionId: "q1",
+        answer: { optionId: "o2" },
+      }),
+    }),
   );
   expect(screen.getByText("bread")).toHaveClass("border-green-600");
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
+function stubQuestion(shown: object, result: object) {
+  return stubApi({
+    "GET /api/matches/m1": () => ({
+      ...summary,
+      rounds,
+      current: {
+        roundNumber: 1,
+        isPlayerChooser: true,
+        categories: null,
+        hasQuestionToAnswer: true,
+        isQuestionShown: true,
+        answeredCount: 0,
+        questionCount: 3,
+      },
+    }),
+    "POST /api/matches/m1/questions/next": () => shown,
+    "POST /api/matches/m1/answers": () => result,
+  });
+}
+
+it("sends a typed answer and shows an almost correct one with the solution", async () => {
+  const fetch = stubQuestion(
+    {
+      id: "q2",
+      text: 'Translate: "the bill"',
+      timeLimitMs: 20_000,
+      remainingMs: 20_000,
+      kind: "TEXT_ENTRY",
+    },
+    {
+      verdict: "ALMOST",
+      given: { kind: "TEXT_ENTRY", text: "die Rechnug" },
+      solution: { kind: "TEXT_ENTRY", text: "die Rechnung" },
+    },
+  );
+  renderAt("/matches/m1");
+
+  const field = await screen.findByRole("textbox", { name: "Your answer" });
+  expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+  fireEvent.change(field, { target: { value: "die Rechnug" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+  expect(await screen.findByText("Almost, still counts")).toBeInTheDocument();
+  expect(screen.getByText("die Rechnug")).toBeInTheDocument();
+  expect(screen.getByText("die Rechnung")).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining("/api/matches/m1/answers"),
+    expect.objectContaining({
+      body: JSON.stringify({ questionId: "q2", answer: { text: "die Rechnug" } }),
+    }),
+  );
+});
+
+it("lets me put words in order, take one back, and send the sentence", async () => {
+  const fetch = stubQuestion(
+    {
+      id: "q3",
+      text: 'Put in order: "I am looking for the hotel."',
+      timeLimitMs: 20_000,
+      remainingMs: 20_000,
+      kind: "WORD_ORDER",
+      words: ["das", "Hotel", "Ich", "suche"],
+    },
+    {
+      verdict: "CORRECT",
+      given: { kind: "WORD_ORDER", words: ["Ich", "suche", "das", "Hotel"] },
+      solution: { kind: "WORD_ORDER", words: ["Ich", "suche", "das", "Hotel"] },
+    },
+  );
+  renderAt("/matches/m1");
+
+  const words = await screen.findByLabelText("Words");
+  const sentence = screen.getByLabelText("Your sentence");
+  for (const word of ["Ich", "das", "suche"]) {
+    fireEvent.click(within(words).getByRole("button", { name: word }));
+  }
+  // "das" was placed too early: put it back.
+  fireEvent.click(within(sentence).getByRole("button", { name: "das" }));
+  expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+  for (const word of ["das", "Hotel"]) {
+    fireEvent.click(within(words).getByRole("button", { name: word }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+  expect(await screen.findByText("Correct!")).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining("/api/matches/m1/answers"),
+    expect.objectContaining({
+      body: JSON.stringify({
+        questionId: "q3",
+        answer: { words: ["Ich", "suche", "das", "Hotel"] },
+      }),
+    }),
+  );
 });
 
 it("waits for Start before showing the first question of my turn", async () => {
@@ -601,7 +727,11 @@ it("shows the progress within the round and finishes it with the last question",
       },
     }),
     "POST /api/matches/m1/questions/next": () => question,
-    "POST /api/matches/m1/answers": () => ({ isCorrect: true, correctOptionId: "o1" }),
+    "POST /api/matches/m1/answers": () => ({
+      verdict: "CORRECT",
+      given: { kind: "MULTIPLE_CHOICE", optionId: "o1" },
+      solution: { kind: "MULTIPLE_CHOICE", optionId: "o1" },
+    }),
   });
   renderAt("/matches/m1");
 

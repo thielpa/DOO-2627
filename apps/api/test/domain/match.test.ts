@@ -1,24 +1,33 @@
 import { describe, expect, it } from "bun:test";
 import {
+  type Answer,
   AnswerOption,
   DomainError,
   Match,
   type MatchEvent,
+  MultipleChoice,
   QUESTIONS_PER_ROUND,
   Question,
 } from "../../src/domain";
 
-const TIME_LIMIT_MS = 20_000;
+const TIME_LIMIT_MS = 10_000;
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 
 /** A question whose option "ok" is correct and "no" is wrong. */
 const question = (id: string) =>
-  new Question(id, "food", id, "EASY", TIME_LIMIT_MS, [
-    new AnswerOption("ok", "right", true),
-    new AnswerOption("no", "wrong", false),
-    new AnswerOption("x", "wrong", false),
-    new AnswerOption("y", "wrong", false),
-  ]);
+  new Question(
+    id,
+    "food",
+    id,
+    "EASY",
+    new MultipleChoice([
+      new AnswerOption("ok", "right", true),
+      new AnswerOption("no", "wrong", false),
+      new AnswerOption("x", "wrong", false),
+      new AnswerOption("y", "wrong", false),
+    ]),
+  );
+const OK: Answer = { kind: "MULTIPLE_CHOICE", optionId: "ok" };
 
 const questionsOf = (round: number) =>
   Array.from({ length: QUESTIONS_PER_ROUND }, (_, i) => `r${round}q${i + 1}`);
@@ -41,7 +50,7 @@ function showAndAnswer(match: Match, player: string, isCorrect: boolean, now = s
   return match.answer(
     player,
     shownQuestion,
-    isCorrect ? "ok" : "no",
+    isCorrect ? OK : { kind: "MULTIPLE_CHOICE", optionId: "no" },
     new Date(shownAt.getTime() + afterMs),
   );
 }
@@ -67,6 +76,17 @@ function playRound(match: Match, isCorrectByPlayer: Record<string, boolean>, now
 const typesOf = (events: MatchEvent[]) => events.map((e) => e.type);
 
 describe("Match", () => {
+  it("keeps existing matches German by default and stores an explicitly selected language", () => {
+    expect(Match.create("german", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED").language).toBe(
+      "DE",
+    );
+    expect(
+      Match.create("english", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
+        language: "EN",
+      }).language,
+    ).toBe("EN");
+  });
+
   it("is upcoming until it is started", () => {
     const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
 
@@ -184,7 +204,7 @@ describe("Match", () => {
     match.chooseCategory("alice", "food", questionsOf(1), start);
 
     expect(() => match.showQuestion("bob", question("r1q1"), start)).toThrow(DomainError);
-    expect(() => match.answer("bob", question("r1q1"), "ok", start)).toThrow(DomainError);
+    expect(() => match.answer("bob", question("r1q1"), OK, start)).toThrow(DomainError);
   });
 
   it("only reveals the opponent's results of rounds the viewer has finished", () => {
@@ -207,7 +227,7 @@ describe("Match", () => {
   });
 
   it("does not allow answering before the category is chosen", () => {
-    expect(() => newMatch().answer("alice", question("r1q1"), "ok", start)).toThrow(DomainError);
+    expect(() => newMatch().answer("alice", question("r1q1"), OK, start)).toThrow(DomainError);
   });
 
   it("shows the questions of a round one after another", () => {
@@ -226,18 +246,18 @@ describe("Match", () => {
     const match = newMatch();
     match.chooseCategory("alice", "food", questionsOf(1), start);
 
-    expect(() => match.answer("alice", question("r1q1"), "ok", start)).toThrow(DomainError);
+    expect(() => match.answer("alice", question("r1q1"), OK, start)).toThrow(DomainError);
   });
 
   it("does not allow answering a question twice or one outside the round", () => {
     const match = newMatch();
     match.chooseCategory("alice", "food", questionsOf(1), start);
     match.showQuestion("alice", question("r1q1"), start);
-    match.answer("alice", question("r1q1"), "ok", at(1_000));
+    match.answer("alice", question("r1q1"), OK, at(1_000));
     match.showQuestion("alice", question("r1q2"), at(2_000));
 
-    expect(() => match.answer("alice", question("r1q1"), "ok", at(3_000))).toThrow(DomainError);
-    expect(() => match.answer("alice", question("other"), "ok", at(3_000))).toThrow(DomainError);
+    expect(() => match.answer("alice", question("r1q1"), OK, at(3_000))).toThrow(DomainError);
+    expect(() => match.answer("alice", question("other"), OK, at(3_000))).toThrow(DomainError);
   });
 
   it("measures the time needed itself, from when the question was shown", () => {
@@ -247,7 +267,7 @@ describe("Match", () => {
     // Showing it again (e.g. after a reload) does not restart the clock.
     expect(match.showQuestion("alice", question("r1q1"), at(9_000))).toEqual(at(5_000));
 
-    const answer = match.answer("alice", question("r1q1"), "ok", at(12_000));
+    const answer = match.answer("alice", question("r1q1"), OK, at(12_000));
 
     expect(answer.timeNeededMs).toBe(7_000);
     expect(answer.isCorrect).toBe(true);
@@ -364,7 +384,7 @@ describe("Match turn deadline", () => {
     expect(() => match.showQuestion("alice", question("r1q1"), late)).toThrow(
       "The turn deadline has passed",
     );
-    expect(() => match.answer("alice", question("r1q1"), "ok", late)).toThrow(DomainError);
+    expect(() => match.answer("alice", question("r1q1"), OK, late)).toThrow(DomainError);
     expect(() => newMatch().chooseCategory("alice", "food", questionsOf(1), late)).toThrow(
       "The turn deadline has passed",
     );
@@ -502,7 +522,7 @@ describe("Match states", () => {
 
     expect(match.currentRound()).toBeUndefined();
     expect(() => match.questionToShow("alice", start)).toThrow("The match is not running");
-    expect(() => match.answer("bob", question("r1q1"), "ok", start)).toThrow(
+    expect(() => match.answer("bob", question("r1q1"), OK, start)).toThrow(
       "The match is not running",
     );
   });

@@ -18,8 +18,7 @@ export function DailyQuestCard() {
     queryFn: () => unwrap(api.api.leaderboard.$get()),
   });
   const claim = useMutation({
-    mutationFn: (id: string) =>
-      unwrap(api.api.quests[":id"].claim.$post({ param: { id } })),
+    mutationFn: (id: string) => unwrap(api.api.quests[":id"].claim.$post({ param: { id } })),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: dailyQuestQueryKey }),

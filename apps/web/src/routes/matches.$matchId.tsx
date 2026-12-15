@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProgressSpinner } from "primereact/progressspinner";
 import { LoadError } from "../components/load-error";
+import { LanguageTag } from "../components/match/language-tag";
 import { MatchStage } from "../components/match/match-stage";
 import { DifficultyTag, MatchStatusTag, TurnTimeLeft } from "../components/match/match-status-tag";
 import { RoundOverview } from "../components/match/round-overview";
@@ -59,6 +60,7 @@ function MatchPage() {
         {backLink}
         <span className="flex items-center gap-2">
           {view.isYourTurn && <TurnTimeLeft match={view} />}
+          <LanguageTag language={view.language} />
           <DifficultyTag difficulty={view.difficulty} />
           <MatchStatusTag match={view} />
         </span>
@@ -81,7 +83,7 @@ function MatchPage() {
         onStart={start}
         onNext={clearFeedback}
         onChooseCategory={(categoryId) => chooseCategory.mutate(categoryId)}
-        onAnswer={(q, optionId, position) => answer.mutate({ question: q, optionId, position })}
+        onAnswer={(q, given, position) => answer.mutate({ question: q, given, position })}
       />
 
       {areResultsVisible && <RoundOverview rounds={view.rounds} />}

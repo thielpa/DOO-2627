@@ -1,3 +1,4 @@
+import type { Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 import type { GameMode } from "./game-mode";
 
@@ -17,13 +18,20 @@ export class Lobby {
     private readonly _players: string[],
     private readonly _createdAt: Date,
     private _matchId: string | null = null,
+    private _language: Language = "DE",
   ) {}
 
-  static open(id: string, mode: GameMode, playerId: string, now: Date): Lobby {
+  static open(
+    id: string,
+    mode: GameMode,
+    playerId: string,
+    now: Date,
+    language: Language = "DE",
+  ): Lobby {
     if (!SUPPORTED_MODES.includes(mode)) {
       throw new DomainError("NOT_ALLOWED", `Game mode ${mode} is not supported yet`);
     }
-    return new Lobby(id, mode, "SEARCHING", [playerId], now);
+    return new Lobby(id, mode, "SEARCHING", [playerId], now, null, language);
   }
 
   get id(): string {
@@ -32,6 +40,17 @@ export class Lobby {
 
   get mode(): GameMode {
     return this._mode;
+  }
+
+  get language(): Language {
+    return this._language;
+  }
+
+  changeLanguage(language: Language): void {
+    if (this._status !== "SEARCHING") {
+      throw new DomainError("CONFLICT", "A lobby language cannot change after matching starts");
+    }
+    this._language = language;
   }
 
   get status(): LobbyStatus {
