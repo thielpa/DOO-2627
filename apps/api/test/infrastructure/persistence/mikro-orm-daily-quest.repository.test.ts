@@ -13,19 +13,19 @@ describe("MikroOrmDailyQuestRepository", () => {
       {
         id: "q1",
         playerId: "p1",
-        validOn: new Date("2026-03-10T00:00:00Z"),
+        validOn: "2026-03-10",
         questType: "PLAY_MATCHES",
       },
       {
         id: "q2",
         playerId: "p1",
-        validOn: new Date("2026-03-10T00:00:00Z"),
+        validOn: "2026-03-10",
         questType: "WIN_MATCHES",
       },
       {
         id: "q3",
         playerId: "p1",
-        validOn: new Date("2026-03-10T00:00:00Z"),
+        validOn: "2026-03-10",
         questType: "CORRECT_ANSWERS",
       },
     ];
@@ -39,7 +39,7 @@ describe("MikroOrmDailyQuestRepository", () => {
 
     const quests = await new MikroOrmDailyQuestRepository(em).forPlayerOn("p1", "2026-03-10");
 
-    expect(query).toEqual({ playerId: "p1", validOn: new Date("2026-03-10T00:00:00.000Z") });
+    expect(query).toEqual({ playerId: "p1", validOn: "2026-03-10" });
     expect(quests).toEqual([
       DailyQuest.create("q1", "PLAY_MATCHES", "2026-03-10"),
       DailyQuest.create("q2", "WIN_MATCHES", "2026-03-10"),
@@ -72,7 +72,7 @@ describe("MikroOrmDailyQuestRepository", () => {
       expect.objectContaining({
         id: "q1",
         playerId: "p1",
-        validOn: new Date("2026-03-10T00:00:00.000Z"),
+        validOn: "2026-03-10",
         questType: "PLAY_MATCHES",
       }),
     ]);
