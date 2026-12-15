@@ -1,6 +1,5 @@
 import { EntitySchema } from "@mikro-orm/core";
-
-export type DailyQuestKind = "PLAY_MATCHES" | "WIN_MATCHES" | "CORRECT_ANSWERS";
+import type { DailyQuestKind } from "../../../../domain/gamification/quest/daily-quest";
 
 /** Persistence row joining one player's daily quest instance to its owner and UTC date. */
 export class DailyQuestRecord {
@@ -20,6 +19,9 @@ export const DailyQuestSchema = new EntitySchema<DailyQuestRecord>({
     questType: { type: "string", fieldName: "quest_type", length: 32 },
   },
   uniques: [
-    { name: "daily_quest_player_date_type_unique", properties: ["playerId", "validOn", "questType"] },
+    {
+      name: "daily_quest_player_date_type_unique",
+      properties: ["playerId", "validOn", "questType"],
+    },
   ],
 });

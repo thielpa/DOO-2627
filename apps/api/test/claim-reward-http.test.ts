@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { createApp } from "../src/http/app";
 import { FinishedMatch, RankedScoring, RewardProgress } from "../src/domain";
+import { createApp } from "../src/http/app";
 import { inMemoryUseCases } from "./support/in-memory-repositories";
 
 const now = new Date("2026-03-10T20:00:00.000Z");
@@ -59,10 +59,10 @@ describe("POST /api/quests/:id/claim", () => {
   it("requires a session", async () => {
     const { app } = setUp();
 
-    const response = await app.request(
-      "/api/quests/00000000-0000-4000-8000-000000000101/claim",
-      { method: "POST", headers: { Origin: "http://localhost" } },
-    );
+    const response = await app.request("/api/quests/00000000-0000-4000-8000-000000000101/claim", {
+      method: "POST",
+      headers: { Origin: "http://localhost" },
+    });
 
     expect(response.status).toBe(401);
   });

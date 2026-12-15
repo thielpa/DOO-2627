@@ -1,3 +1,4 @@
+import { isLanguage, type Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 
 /** Public representation of a Player. Authentication data is deliberately excluded. */
@@ -13,9 +14,15 @@ export class Player {
     private readonly _id: string,
     private readonly _username: string,
     private readonly _passwordHash: string,
+    private _activeLanguage: Language = "DE",
   ) {}
 
-  static create(id: string, username: string, passwordHash: string): Player {
+  static create(
+    id: string,
+    username: string,
+    passwordHash: string,
+    activeLanguage: Language = "DE",
+  ): Player {
     if (id.length === 0) {
       throw new DomainError("CONFLICT", "Player ID cannot be empty");
     }
@@ -25,8 +32,11 @@ export class Player {
     if (passwordHash.length === 0) {
       throw new DomainError("CONFLICT", "Player password hash cannot be empty");
     }
+    if (!isLanguage(activeLanguage)) {
+      throw new DomainError("CONFLICT", "Player language is not supported");
+    }
 
-    return new Player(id, username, passwordHash);
+    return new Player(id, username, passwordHash, activeLanguage);
   }
 
   get id(): string {
@@ -40,6 +50,16 @@ export class Player {
   /** Used by authentication application code; never included in the public JSON view. */
   get passwordHash(): string {
     return this._passwordHash;
+  }
+
+  get activeLanguage(): Language {
+    return this._activeLanguage;
+  }
+
+  chooseLanguage(language: Language): void {
+    if (!isLanguage(language))
+      throw new DomainError("CONFLICT", "Player language is not supported");
+    this._activeLanguage = language;
   }
 
   toJSON(): PlayerJson {

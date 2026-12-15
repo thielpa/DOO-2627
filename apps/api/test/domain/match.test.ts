@@ -67,6 +67,17 @@ function playRound(match: Match, isCorrectByPlayer: Record<string, boolean>, now
 const typesOf = (events: MatchEvent[]) => events.map((e) => e.type);
 
 describe("Match", () => {
+  it("keeps existing matches German by default and stores an explicitly selected language", () => {
+    expect(Match.create("german", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED").language).toBe(
+      "DE",
+    );
+    expect(
+      Match.create("english", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
+        language: "EN",
+      }).language,
+    ).toBe("EN");
+  });
+
   it("is upcoming until it is started", () => {
     const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
 

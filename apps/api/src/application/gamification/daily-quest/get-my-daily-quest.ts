@@ -1,5 +1,5 @@
-import type { RewardCounts } from "../../../domain";
 import type { RewardProgressRepository } from "../../../domain";
+import { type RewardCounts, UtcDay } from "../../../domain";
 import type { EnsureDailyQuests } from "./ensure-daily-quests";
 
 export interface MyDailyQuestItem {
@@ -18,13 +18,13 @@ export interface MyDailyQuest {
 
 export class GetMyDailyQuest {
   constructor(
-    private readonly ensureDailyQuests: EnsureDailyQuests,
+    private readonly ensureDailyQuests: Pick<EnsureDailyQuests, "execute">,
     private readonly progresses: RewardProgressRepository,
     private readonly now: () => Date,
   ) {}
 
   async execute(playerId: string): Promise<MyDailyQuest> {
-    const validOn = this.now().toISOString().slice(0, 10);
+    const validOn = UtcDay.fromInstant(this.now()).toString();
     const [quests, progresses] = await Promise.all([
       this.ensureDailyQuests.execute(playerId, validOn),
       this.progresses.forPlayer(playerId),

@@ -1,18 +1,33 @@
 import { describe, expect, it } from "bun:test";
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { CorrectAnswersQuest, PlayMatchesQuest, WinMatchesQuest } from "../../../src/domain";
+import { DailyQuest } from "../../../src/domain";
 import { MikroOrmDailyQuestRepository } from "../../../src/infrastructure/persistence/repositories/gamification/mikro-orm-daily-quest.repository";
 import {
-  DailyQuestRecord,
+  type DailyQuestRecord,
   DailyQuestSchema,
 } from "../../../src/infrastructure/persistence/schemas/gamification/daily-quest.schema";
 
 describe("MikroOrmDailyQuestRepository", () => {
-  it("loads persisted records as their concrete quest classes", async () => {
+  it("loads persisted records using their centralized quest definitions", async () => {
     const records = [
-      { id: "q1", playerId: "p1", validOn: new Date("2026-03-10T00:00:00Z"), questType: "PLAY_MATCHES" },
-      { id: "q2", playerId: "p1", validOn: new Date("2026-03-10T00:00:00Z"), questType: "WIN_MATCHES" },
-      { id: "q3", playerId: "p1", validOn: new Date("2026-03-10T00:00:00Z"), questType: "CORRECT_ANSWERS" },
+      {
+        id: "q1",
+        playerId: "p1",
+        validOn: new Date("2026-03-10T00:00:00Z"),
+        questType: "PLAY_MATCHES",
+      },
+      {
+        id: "q2",
+        playerId: "p1",
+        validOn: new Date("2026-03-10T00:00:00Z"),
+        questType: "WIN_MATCHES",
+      },
+      {
+        id: "q3",
+        playerId: "p1",
+        validOn: new Date("2026-03-10T00:00:00Z"),
+        questType: "CORRECT_ANSWERS",
+      },
     ];
     let query: unknown;
     const em = {
@@ -26,9 +41,14 @@ describe("MikroOrmDailyQuestRepository", () => {
 
     expect(query).toEqual({ playerId: "p1", validOn: new Date("2026-03-10T00:00:00.000Z") });
     expect(quests).toEqual([
-      PlayMatchesQuest.create("q1", "2026-03-10"),
-      WinMatchesQuest.create("q2", "2026-03-10"),
-      CorrectAnswersQuest.create("q3", "2026-03-10"),
+      DailyQuest.create("q1", "PLAY_MATCHES", "2026-03-10"),
+      DailyQuest.create("q2", "WIN_MATCHES", "2026-03-10"),
+      DailyQuest.create("q3", "CORRECT_ANSWERS", "2026-03-10"),
+    ]);
+    expect(quests.map((quest) => quest.validOn)).toEqual([
+      "2026-03-10",
+      "2026-03-10",
+      "2026-03-10",
     ]);
   });
 
@@ -45,7 +65,7 @@ describe("MikroOrmDailyQuestRepository", () => {
     } as unknown as EntityManager;
 
     await new MikroOrmDailyQuestRepository(em).saveForPlayerOn("p1", "2026-03-10", [
-      PlayMatchesQuest.create("q1", "2026-03-10"),
+      DailyQuest.create("q1", "PLAY_MATCHES", "2026-03-10"),
     ]);
 
     expect(persisted).toEqual([

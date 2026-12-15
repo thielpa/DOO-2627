@@ -1,5 +1,5 @@
-import type { NewEvent, RewardClaimed, RewardCompleted } from "../shared/events";
 import { DomainError } from "../shared/domain-error";
+import type { NewEvent, RewardClaimed, RewardCompleted } from "../shared/events";
 import type { FinishedMatch } from "./finished-match";
 import type { DailyQuest } from "./quest/daily-quest";
 import type { Reward } from "./reward";

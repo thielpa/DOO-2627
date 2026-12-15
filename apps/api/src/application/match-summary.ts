@@ -7,6 +7,7 @@ export interface MatchSummary {
   id: string;
   status: Match["status"];
   difficulty: Match["difficulty"];
+  language: Match["language"];
   startedAt: string | null;
   isYourTurn: boolean;
   /** Until when the player whose turn it is has to play; null once the match is over. */
@@ -22,6 +23,7 @@ export function summarize(match: Match, viewerId: string): MatchSummary {
     id: match.id,
     status: match.status,
     difficulty: match.difficulty,
+    language: match.language,
     startedAt: match.startedAt?.toISOString() ?? null,
     isYourTurn: match.whoseTurn() === viewerId,
     turnDeadline: match.turnDeadline?.toISOString() ?? null,
