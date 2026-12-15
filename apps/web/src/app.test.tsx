@@ -663,6 +663,24 @@ it("shows the scores while waiting for the opponent", async () => {
   expect(screen.getByRole("columnheader", { name: "bob" })).toBeInTheDocument();
 });
 
+it("lets me cancel the search for an opponent", async () => {
+  const fetch = stubApi({
+    "GET /api/matchmaking/lobbies/l1": () => ({ id: "l1", status: "SEARCHING", matchId: null }),
+    "POST /api/matchmaking/lobbies/l1/cancel": () => new Response(null, { status: 204 }),
+  });
+  renderAt("/lobby/l1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel search" }));
+
+  expect(await screen.findByLabelText("Practice language")).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.some(
+      ([input, init]) =>
+        String(input).includes("/api/matchmaking/lobbies/l1/cancel") && init?.method === "POST",
+    ),
+  ).toBe(true);
+});
+
 const finished = (id: string, status: "COMPLETED" | "EXPIRED", result: MatchSummary["result"]) => ({
   ...summary,
   id,

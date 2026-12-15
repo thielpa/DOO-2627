@@ -20,4 +20,8 @@ export const matchmakingRoutes = (useCases: UseCases) =>
     )
     .get("/lobbies/:id", lobbyIdParam, async (c) =>
       c.json(await useCases.getLobby.execute(c.req.valid("param").id, playerIdOf(c))),
-    );
+    )
+    .post("/lobbies/:id/cancel", lobbyIdParam, async (c) => {
+      await useCases.cancelSearch.execute(c.req.valid("param").id, playerIdOf(c));
+      return c.body(null, 204);
+    });

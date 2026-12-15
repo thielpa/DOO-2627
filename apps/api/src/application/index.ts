@@ -16,6 +16,7 @@ import {
 import { AcceptFriendChallenge } from "./accept-friend-challenge";
 import { AnswerQuestion } from "./answer-question";
 import { AuthenticatePlayer } from "./authenticate-player";
+import { CancelSearch } from "./cancel-search";
 import { ChooseCategory } from "./choose-category";
 import { ChooseLanguage } from "./choose-language";
 import { CreateSession } from "./create-session";
@@ -146,6 +147,7 @@ export function createUseCases(
       new SearchRandomOpponent(lobbies, matches, players, now, turnTimeoutMs),
       transaction,
     ),
+    cancelSearch: new Transactional(new CancelSearch(lobbies), transaction),
     getLobby: new GetLobby(lobbies),
     listCategories: new ListCategories(categories),
     listMyMatches: new ListMyMatches(matches, players),

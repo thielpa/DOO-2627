@@ -192,6 +192,27 @@ describe("matchmaking", () => {
     expect(await useCases.getPlayerLanguage.execute(bobId)).toBe("EN");
   });
 
+  it("lets a waiting player cancel the search, so nobody is paired with them", async () => {
+    const waiting = await json<SearchResult>(call(alice, "POST", "/api/matchmaking/search"));
+    if (waiting.status !== "searching") throw new Error("alice should wait");
+
+    expect(
+      (await call(bob, "POST", `/api/matchmaking/lobbies/${waiting.lobbyId}/cancel`)).status,
+    ).toBe(403);
+    const cancelled = await call(
+      alice,
+      "POST",
+      `/api/matchmaking/lobbies/${waiting.lobbyId}/cancel`,
+    );
+    expect(cancelled.status).toBe(204);
+    expect(
+      await json(call(alice, "GET", `/api/matchmaking/lobbies/${waiting.lobbyId}`)),
+    ).toMatchObject({ status: "CANCELLED", matchId: null });
+
+    const bobSearch = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
+    expect(bobSearch.status).toBe("searching");
+  });
+
   it("ignores spaces around the username at login", async () => {
     const padded = await app.request("/auth/login", {
       method: "POST",
