@@ -212,6 +212,10 @@ describe("matchmaking", () => {
     expect(res.status).toBe(400);
   });
 
+  it("answers 404 for a malformed lobby id", async () => {
+    expect((await call(alice, "GET", "/api/matchmaking/lobbies/xyz")).status).toBe(404);
+  });
+
   it("updates a waiting lobby when its player changes language", async () => {
     const waiting = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
     expect(waiting.status).toBe("searching");
