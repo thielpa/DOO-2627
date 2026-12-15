@@ -199,7 +199,7 @@ several contexts read.
   points (the winner still gets the win bonus), and the player who missed the deadline gets no
   reward progress from it, so abandoning matches does not pay off.
 - **Fair play.** A question is never asked twice in a match, and a player sees the opponent's
-  results of a round only after answering it themselves.
+  results of a round only once both players finished it.
 - **Finding a random opponent.** A searching player joins an open lobby of the same game mode and
   language or opens one; with two `players` the lobby is `READY` and starts the match. A challenge
   between friends starts a match directly, without a lobby, in the `playMode` the challenger chose.
