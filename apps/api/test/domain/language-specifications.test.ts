@@ -3,6 +3,7 @@ import {
   AnswerOption,
   Category,
   Lobby,
+  MultipleChoice,
   OpenLobbyFor,
   Question,
   QuestionFitsRound,
@@ -10,12 +11,12 @@ import {
 } from "../../src/domain";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
-const options = [
+const type = new MultipleChoice([
   new AnswerOption("right", "right", true),
   new AnswerOption("wrong-1", "wrong", false),
   new AnswerOption("wrong-2", "wrong", false),
   new AnswerOption("wrong-3", "wrong", false),
-];
+]);
 
 describe("repository selection specifications", () => {
   it("OpenLobbyFor matches only a searching lobby with the same mode, language, and another player", () => {
@@ -43,19 +44,11 @@ describe("repository selection specifications", () => {
 
   it("QuestionFitsRound filters by category, difficulty, language, and prior use", () => {
     const specification = new QuestionFitsRound("en-food", "EASY", "EN", ["used"]);
-    const english = new Question("english", "en-food", "Prompt", "EASY", 1000, options, "EN");
-    const german = new Question("german", "en-food", "Prompt", "EASY", 1000, options, "DE");
-    const used = new Question("used", "en-food", "Prompt", "EASY", 1000, options, "EN");
-    const wrongCategory = new Question("category", "food", "Prompt", "EASY", 1000, options, "EN");
-    const wrongDifficulty = new Question(
-      "difficulty",
-      "en-food",
-      "Prompt",
-      "HARD",
-      1000,
-      options,
-      "EN",
-    );
+    const english = new Question("english", "en-food", "Prompt", "EASY", type, "EN");
+    const german = new Question("german", "en-food", "Prompt", "EASY", type, "DE");
+    const used = new Question("used", "en-food", "Prompt", "EASY", type, "EN");
+    const wrongCategory = new Question("category", "food", "Prompt", "EASY", type, "EN");
+    const wrongDifficulty = new Question("difficulty", "en-food", "Prompt", "HARD", type, "EN");
 
     expect(specification.isSatisfiedBy(english)).toBe(true);
     expect(specification.isSatisfiedBy(german)).toBe(false);

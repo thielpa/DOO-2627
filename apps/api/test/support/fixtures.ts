@@ -1,4 +1,4 @@
-import { AnswerOption, Category, Question } from "../../src/domain";
+import { AnswerOption, Category, MultipleChoice, Question } from "../../src/domain";
 
 export const categories = [
   new Category("food", "Food", "DE"),
@@ -19,13 +19,12 @@ export const questions = categories.flatMap((category) =>
         category.id,
         `${category.name} ${n}`,
         "EASY",
-        20_000,
-        [
+        new MultipleChoice([
           new AnswerOption(`${category.id}-${n}-ok`, "right", true),
           new AnswerOption(`${category.id}-${n}-no`, "wrong", false),
           new AnswerOption(`${category.id}-${n}-x`, "also wrong", false),
           new AnswerOption(`${category.id}-${n}-y`, "wrong too", false),
-        ],
+        ]),
         category.language,
       ),
   ),

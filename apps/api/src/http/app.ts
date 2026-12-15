@@ -29,7 +29,8 @@ export interface AppDependencies {
   orm?: MikroORM;
 }
 
-const statusOf: Record<DomainErrorCode, 403 | 404 | 409> = {
+const statusOf: Record<DomainErrorCode, 400 | 403 | 404 | 409> = {
+  INVALID: 400,
   NOT_FOUND: 404,
   NOT_ALLOWED: 403,
   CONFLICT: 409,

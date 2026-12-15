@@ -1,14 +1,18 @@
-import { DomainError, type MatchRepository, type QuestionRepository } from "../domain";
+import {
+  DomainError,
+  type MatchRepository,
+  type QuestionRepository,
+  type QuestionTypeView,
+} from "../domain";
 
-/** A question as shown before answering: the correct option is not revealed. */
-export interface QuestionView {
+/** Without the solution, so the player cannot read it from the response before answering. */
+export type QuestionView = {
   id: string;
   text: string;
   timeLimitMs: number;
-  /** Time left to answer, measured on the server from when the question was first shown. */
+  // Measured from when the question was first shown, so a reload does not reset the clock.
   remainingMs: number;
-  options: { id: string; text: string }[];
-}
+} & QuestionTypeView;
 
 export class ShowQuestion {
   constructor(
@@ -31,7 +35,7 @@ export class ShowQuestion {
       text: question.text,
       timeLimitMs: question.timeLimitMs,
       remainingMs: question.remainingMs(shownAt, now),
-      options: question.options.map(({ id, text }) => ({ id, text })),
+      ...question.type.view(),
     };
   }
 }

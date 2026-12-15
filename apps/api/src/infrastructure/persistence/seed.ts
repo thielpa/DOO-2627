@@ -1,10 +1,19 @@
 import { MikroORM } from "@mikro-orm/postgresql";
-import { AnswerOption, Badge, Category, Lobby, Match, Question } from "../../domain";
+import {
+  AnswerOption,
+  Badge,
+  Category,
+  Lobby,
+  Match,
+  MultipleChoice,
+  Question,
+  type QuestionType,
+  TextEntry,
+  WordOrder,
+} from "../../domain";
 import config from "./mikro-orm.config";
 import { badgesToSeed } from "./seed-badges";
 import { catalog } from "./seed-catalog";
-
-const TIME_LIMIT_MS = 10_000;
 
 function shuffle<T>(items: T[]): T[] {
   return items
@@ -31,17 +40,24 @@ if (shouldReset) {
 const existingCategories = await em.find(Category, { id: { $in: catalog.map(({ id }) => id) } });
 const existingCategoryIds = new Set(existingCategories.map(({ id }) => id));
 let seededCategories = 0;
-for (const { id, name, language, entries } of catalog) {
+for (const { id, name, language, multipleChoice, textEntry, wordOrder } of catalog) {
   if (!existingCategoryIds.has(id)) {
+    const question = (text: string, type: QuestionType) =>
+      new Question(crypto.randomUUID(), id, text, "EASY", type, language);
+
     em.persist(new Category(id, name, language));
-    for (const [text, correct, ...wrong] of entries) {
+    for (const [text, correct, ...wrong] of multipleChoice) {
       const options = shuffle([
         new AnswerOption(crypto.randomUUID(), correct, true),
         ...wrong.map((option) => new AnswerOption(crypto.randomUUID(), option, false)),
       ]);
-      em.persist(
-        new Question(crypto.randomUUID(), id, text, "EASY", TIME_LIMIT_MS, options, language),
-      );
+      em.persist(question(text, new MultipleChoice(options)));
+    }
+    for (const { text, accepted } of textEntry) {
+      em.persist(question(text, new TextEntry(accepted)));
+    }
+    for (const { text, sentence } of wordOrder) {
+      em.persist(question(text, new WordOrder(sentence.split(" "))));
     }
     seededCategories += 1;
   }

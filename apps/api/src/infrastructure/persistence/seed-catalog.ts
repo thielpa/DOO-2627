@@ -1,15 +1,38 @@
 import type { Language } from "../../domain";
 
-export type Entry = [question: string, correct: string, ...wrong: [string, string, string]];
+export type MultipleChoiceSeed = [
+  question: string,
+  correct: string,
+  ...wrong: [string, string, string],
+];
+
+export interface TextEntrySeed {
+  text: string;
+  accepted: [string, ...string[]];
+}
+
+export interface WordOrderSeed {
+  text: string;
+  sentence: string;
+}
+
+export interface CatalogCategory {
+  id: string;
+  name: string;
+  language: Language;
+  multipleChoice: MultipleChoiceSeed[];
+  textEntry: TextEntrySeed[];
+  wordOrder: WordOrderSeed[];
+}
 
 // Starter catalog for learners of German: sentences, grammar and idioms
 // TODO: Replace by better structure way of importing them.
-export const catalog: { id: string; name: string; language: Language; entries: Entry[] }[] = [
+export const catalog: CatalogCategory[] = [
   {
     id: "food",
     name: "Food & Drink",
     language: "DE",
-    entries: [
+    multipleChoice: [
       [
         'Translate: "Ich hätte gern ein Glas Wasser ohne Kohlensäure."',
         "I'd like a glass of still water.",
@@ -77,12 +100,24 @@ export const catalog: { id: string; name: string; language: Language; entries: E
       ],
       ['Complete: "Wir haben keine Milch ___."', "mehr", "noch", "nicht", "schon"],
     ],
+    textEntry: [
+      { text: 'Translate with the article: "the bill"', accepted: ["die Rechnung"] },
+      { text: 'Translate with the article: "the cheese"', accepted: ["der Käse"] },
+      { text: 'Translate with the article: "the breakfast"', accepted: ["das Frühstück"] },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "I would like a coffee."', sentence: "Ich hätte gern einen Kaffee" },
+      {
+        text: 'Put in order: "We are eating in the restaurant tonight."',
+        sentence: "Wir essen heute Abend im Restaurant",
+      },
+    ],
   },
   {
     id: "travel",
     name: "Travel",
     language: "DE",
-    entries: [
+    multipleChoice: [
       ['Complete: "Wir fahren morgen ___ Berlin."', "nach", "zu", "in", "bei"],
       [
         'Complete: "Ich habe meinen Koffer im Hotel ___."',
@@ -144,12 +179,24 @@ export const catalog: { id: string; name: string; language: Language; entries: E
       ],
       ['Complete: "Im Sommer fliegen wir ___ USA."', "in die", "nach", "zu den", "in den"],
     ],
+    textEntry: [
+      { text: 'Translate with the article: "the train station"', accepted: ["der Bahnhof"] },
+      {
+        text: 'Translate with the article: "the ticket"',
+        accepted: ["die Fahrkarte", "das Ticket"],
+      },
+      { text: 'Translate with the article: "the airport"', accepted: ["der Flughafen"] },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "When does the train leave?"', sentence: "Wann fährt der Zug ab" },
+      { text: 'Put in order: "I am looking for the hotel."', sentence: "Ich suche das Hotel" },
+    ],
   },
   {
     id: "everyday",
     name: "Everyday Life",
     language: "DE",
-    entries: [
+    multipleChoice: [
       [
         'Which reply fits "Wie geht es Ihnen?" in a formal situation?',
         "Danke, gut. Und Ihnen?",
@@ -223,12 +270,24 @@ export const catalog: { id: string; name: string; language: Language; entries: E
         "verlort",
       ],
     ],
+    textEntry: [
+      { text: 'Translate with the article: "the key"', accepted: ["der Schlüssel"] },
+      { text: 'Translate with the article: "the weekend"', accepted: ["das Wochenende"] },
+      {
+        text: 'Translate: "thank you very much"',
+        accepted: ["vielen Dank", "danke schön", "danke sehr"],
+      },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "I get up at seven."', sentence: "Ich stehe um sieben Uhr auf" },
+      { text: 'Put in order: "Tomorrow I have no time."', sentence: "Morgen habe ich keine Zeit" },
+    ],
   },
   {
     id: "en-food",
     name: "Food & Drink",
     language: "EN",
-    entries: [
+    multipleChoice: [
       [
         'Translate into English: "Eu gostaria de um copo de água, por favor."',
         "I would like a glass of water, please.",
@@ -259,12 +318,27 @@ export const catalog: { id: string; name: string; language: Language; entries: E
       ],
       ['Choose the opposite of "sweet".', "sour", "salty", "fresh", "soft"],
     ],
+    textEntry: [
+      { text: 'Type the past tense of "eat".', accepted: ["ate"] },
+      { text: 'Type the plural of "potato".', accepted: ["potatoes"] },
+      {
+        text: 'Complete with one word: "Could I have the ___, please? I would like to pay."',
+        accepted: ["bill", "check"],
+      },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "Eu gostaria de um café."', sentence: "I would like a coffee" },
+      {
+        text: 'Put in order: "O que gostaria de beber?"',
+        sentence: "What would you like to drink",
+      },
+    ],
   },
   {
     id: "en-travel",
     name: "Travel",
     language: "EN",
-    entries: [
+    multipleChoice: [
       [
         'Translate into English: "Onde fica a estação de comboios?"',
         "Where is the train station?",
@@ -295,12 +369,21 @@ export const catalog: { id: string; name: string; language: Language; entries: E
         "junction",
       ],
     ],
+    textEntry: [
+      { text: 'Type the past tense of "fly".', accepted: ["flew"] },
+      { text: 'Translate into English: "o bilhete"', accepted: ["the ticket"] },
+      { text: 'Complete with one word: "Our train leaves ___ platform 4."', accepted: ["from"] },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "Quando parte o comboio?"', sentence: "When does the train leave" },
+      { text: 'Put in order: "Estou à procura do hotel."', sentence: "I am looking for the hotel" },
+    ],
   },
   {
     id: "en-everyday",
     name: "Everyday Life",
     language: "EN",
-    entries: [
+    multipleChoice: [
       [
         'Translate into English: "Podes ajudar-me, por favor?"',
         "Can you help me, please?",
@@ -324,6 +407,18 @@ export const catalog: { id: string; name: string; language: Language; entries: E
         "I have live here two years.",
       ],
       ['Choose the past tense of "buy".', "bought", "buyed", "brought", "buys"],
+    ],
+    textEntry: [
+      { text: 'Type the past tense of "go".', accepted: ["went"] },
+      { text: 'Translate into English: "o fim de semana"', accepted: ["the weekend"] },
+      {
+        text: 'Translate into English: "muito obrigado"',
+        accepted: ["thank you very much", "thanks a lot", "many thanks"],
+      },
+    ],
+    wordOrder: [
+      { text: 'Put in order: "Onde moras?"', sentence: "Where do you live" },
+      { text: 'Put in order: "Que horas são?"', sentence: "What time is it" },
     ],
   },
 ];

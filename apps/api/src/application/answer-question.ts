@@ -1,9 +1,16 @@
-import { DomainError, type MatchRepository, type QuestionRepository } from "../domain";
+import {
+  type Answer,
+  DomainError,
+  type MatchRepository,
+  type QuestionRepository,
+  type Verdict,
+} from "../domain";
 import type { EventDispatcher } from "./event-dispatcher";
 
 export interface AnswerResult {
-  isCorrect: boolean;
-  correctOptionId: string;
+  verdict: Verdict;
+  given: Answer | null;
+  solution: Answer;
 }
 
 export class AnswerQuestion {
@@ -18,7 +25,8 @@ export class AnswerQuestion {
     matchId: string,
     playerId: string,
     questionId: string,
-    optionId: string | null,
+    // unknown because the client could theoretically give any invalid input that is no answer, it is parsed in readAnswer
+    given: unknown,
   ): Promise<AnswerResult> {
     const match = await this.matches.byIdForUpdate(matchId);
     if (!match) throw new DomainError("NOT_FOUND", "Match not found");
@@ -26,11 +34,15 @@ export class AnswerQuestion {
     if (!question) throw new DomainError("NOT_FOUND", "Question not found");
 
     // The match measures the time needed itself, so clients cannot report a faster answer.
-    const answer = match.answer(playerId, question, optionId, this.now());
+    const answer = match.answer(playerId, question, question.readAnswer(given), this.now());
     await this.matches.save(match);
     // Answering may pass the turn or complete the match.
     await this.events.dispatch(match.pullEvents());
 
-    return { isCorrect: answer.isCorrect, correctOptionId: question.correctOptionId() };
+    return {
+      verdict: answer.verdict,
+      given: answer.given,
+      solution: question.type.solution(),
+    };
   }
 }
