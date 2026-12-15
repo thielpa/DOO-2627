@@ -4,6 +4,7 @@ import { Skeleton } from "primereact/skeleton";
 import type { ReactNode } from "react";
 import { api, type MatchSummary, unwrap } from "../../lib/api";
 import { LoadError } from "../load-error";
+import { LanguageTag } from "./language-tag";
 import { MatchStatusTag, TurnTimeLeft } from "./match-status-tag";
 
 /** Running matches first: those waiting for you, the most urgent on top. */
@@ -97,6 +98,7 @@ function MatchListItem({ match }: { match: MatchSummary }) {
         )}
       </span>
       <span className="flex items-center gap-2">
+        <LanguageTag language={match.language} />
         {match.isYourTurn && <TurnTimeLeft match={match} />}
         <MatchStatusTag match={match} />
       </span>

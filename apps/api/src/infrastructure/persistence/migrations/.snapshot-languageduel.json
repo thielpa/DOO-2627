@@ -127,6 +127,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "string"
+        },
+        "language": {
+          "name": "language",
+          "type": "varchar(2)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 2,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
         }
       },
       "indexes": [
@@ -137,6 +154,14 @@
           "keyName": "category_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["language"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "category_language_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],
@@ -495,6 +520,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "string"
+        },
+        "language": {
+          "name": "language",
+          "type": "varchar(2)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 2,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
         }
       },
       "indexes": [
@@ -511,6 +553,14 @@
           "composite": false,
           "constraint": false,
           "keyName": "lobby_status_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["status", "mode", "language", "created_at"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "lobby_status_mode_language_created_index",
           "primary": false,
           "unique": false
         }
@@ -710,6 +760,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "integer"
+        },
+        "language": {
+          "name": "language",
+          "type": "varchar(2)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 2,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
         }
       },
       "indexes": [
@@ -782,6 +849,23 @@
           "nullable": false,
           "unique": false,
           "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "active_language": {
+          "name": "active_language",
+          "type": "varchar(2)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 2,
           "precision": null,
           "scale": null,
           "default": null,
@@ -870,8 +954,8 @@
           "enumItems": [],
           "mappedType": "string"
         },
-        "options": {
-          "name": "options",
+        "type": {
+          "name": "type",
           "type": "jsonb",
           "unsigned": false,
           "autoincrement": false,
@@ -904,22 +988,22 @@
           "enumItems": [],
           "mappedType": "string"
         },
-        "time_limit_ms": {
-          "name": "time_limit_ms",
-          "type": "int",
+        "language": {
+          "name": "language",
+          "type": "varchar(2)",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
           "unique": false,
-          "length": null,
+          "length": 2,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "integer"
+          "mappedType": "string"
         }
       },
       "indexes": [
@@ -938,6 +1022,14 @@
           "keyName": "question_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["language", "category_id", "difficulty"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "question_language_category_difficulty_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [],

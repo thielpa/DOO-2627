@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Feedback } from "../components/match/answer-feedback";
 import type { RoundPosition } from "../components/match/round-progress";
-import { api, type QuestionView, unwrap } from "./api";
+import { type AnswerFields, api, type QuestionView, unwrap } from "./api";
 
-/** Server state and actions for playing one match. */
 export function useMatchPlay(matchId: string) {
   const matchParam = { id: matchId };
   const queryClient = useQueryClient();
@@ -55,19 +54,18 @@ export function useMatchPlay(matchId: string) {
   const answer = useMutation({
     mutationFn: (input: {
       question: QuestionView;
-      optionId: string | null;
+      given: AnswerFields | null;
       position: RoundPosition;
     }) =>
       unwrap(
         api.api.matches[":id"].answers.$post({
           param: matchParam,
-          json: { questionId: input.question.id, optionId: input.optionId },
+          json: { questionId: input.question.id, answer: input.given },
         }),
       ),
     onSuccess: (result, input) => {
       setFeedback({
         question: input.question,
-        chosenOptionId: input.optionId,
         position: input.position,
         ...result,
       });
@@ -87,7 +85,6 @@ export function useMatchPlay(matchId: string) {
     chooseCategory,
     answer,
     error: chooseCategory.error ?? answer.error ?? question.error,
-    /** Clears the error and loads the match (and the failed question, if any) again. */
     retry: () => {
       chooseCategory.reset();
       answer.reset();

@@ -1,14 +1,6 @@
-import { AnswerOption, Question } from "../../../domain";
+import { Question } from "../../../domain";
 import { privateStateSchema } from "./private-state";
-
-export const AnswerOptionSchema = privateStateSchema(AnswerOption, {
-  embeddable: true,
-  properties: {
-    id: { type: "string" },
-    text: { type: "string" },
-    isCorrect: { type: "boolean" },
-  },
-});
+import { QuestionTypeType } from "./question-type.type";
 
 export const QuestionSchema = privateStateSchema(Question, {
   tableName: "question",
@@ -17,7 +9,13 @@ export const QuestionSchema = privateStateSchema(Question, {
     categoryId: { type: "string", index: true },
     text: { type: "string" },
     difficulty: { type: "string" },
-    timeLimitMs: { type: "integer" },
-    options: { kind: "embedded", entity: () => AnswerOption, array: true },
+    type: { type: QuestionTypeType, fieldName: "type" },
+    language: { type: "string", length: 2 },
   },
+  indexes: [
+    {
+      name: "question_language_category_difficulty_index",
+      properties: ["language", "categoryId", "difficulty"],
+    },
+  ],
 });

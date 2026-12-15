@@ -1,4 +1,4 @@
-import type { MatchView, QuestionView } from "../../lib/api";
+import type { AnswerFields, MatchView, QuestionView } from "../../lib/api";
 import { AnswerFeedback, type Feedback } from "./answer-feedback";
 import { CategoryPicker } from "./category-picker";
 import { MatchResult } from "./match-result";
@@ -15,7 +15,7 @@ interface Props {
   onStart: () => void;
   onNext: () => void;
   onChooseCategory: (categoryId: string) => void;
-  onAnswer: (question: QuestionView, optionId: string | null, position: RoundPosition) => void;
+  onAnswer: (question: QuestionView, answer: AnswerFields | null, position: RoundPosition) => void;
 }
 
 /** The main area of the match page: whatever the player has to do or see right now. */
@@ -79,7 +79,7 @@ export function MatchStage({
         question={question}
         position={position}
         disabled={isBusy}
-        onAnswer={(optionId) => onAnswer(question, optionId, position)}
+        onAnswer={(answer) => onAnswer(question, answer, position)}
       />
     );
   }

@@ -9,9 +9,10 @@ export const PlayerAnswerSchema = privateStateSchema(PlayerAnswer, {
   properties: {
     playerId: { type: "string" },
     questionId: { type: "string" },
-    optionId: { type: "string", nullable: true },
+    // Answer is plain data, so it needs no custom type.
+    given: { type: "json", nullable: true },
     timeNeededMs: { type: "integer" },
-    isCorrect: { type: "boolean" },
+    accuracy: { type: "double" },
   },
 });
 
@@ -40,6 +41,7 @@ export const MatchSchema = privateStateSchema(Match, {
     _mode: { type: "string", fieldName: "mode" },
     _difficulty: { type: "string", fieldName: "difficulty" },
     _scoringMode: { type: "string", fieldName: "scoring_mode" },
+    _language: { type: "string", fieldName: "language", length: 2 },
     _state: { type: MatchStateType, fieldName: "status" },
     _players: { type: "string[]", fieldName: "players" },
     _rounds: { kind: "embedded", entity: () => Round, array: true, fieldName: "rounds" },

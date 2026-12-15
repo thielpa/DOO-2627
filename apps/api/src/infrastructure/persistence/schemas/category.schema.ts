@@ -6,5 +6,7 @@ export const CategorySchema = privateStateSchema(Category, {
   properties: {
     id: { type: "string", primary: true },
     name: { type: "string" },
+    language: { type: "string", length: 2 },
   },
+  indexes: [{ name: "category_language_index", properties: ["language"] }],
 });

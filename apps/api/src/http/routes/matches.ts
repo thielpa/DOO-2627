@@ -19,14 +19,14 @@ const chooseCategoryBody = validator("json", (body: { categoryId?: unknown }) =>
   return { categoryId: body.categoryId };
 });
 
-// The time needed is measured by the server, so the client only sends its choice.
-const answerBody = validator("json", (body: { questionId?: unknown; optionId?: unknown }) => {
-  const { questionId, optionId } = body ?? {};
-  // optionId is null when the time ran out without an answer.
-  if (typeof questionId !== "string" || (typeof optionId !== "string" && optionId !== null)) {
-    throw badRequest("questionId and optionId are required");
+// The time needed is measured by the server, so the client only sends its answer.
+const answerBody = validator("json", (body: { questionId?: unknown; answer?: unknown }) => {
+  const { questionId, answer } = body ?? {};
+  if (typeof questionId !== "string" || answer === undefined) {
+    throw badRequest("questionId and answer are required");
   }
-  return { questionId, optionId };
+  // The question reads the answer, because only its kind knows the fields.
+  return { questionId, answer };
 });
 
 export const matchRoutes = (useCases: UseCases) =>
@@ -49,13 +49,13 @@ export const matchRoutes = (useCases: UseCases) =>
       c.json(await useCases.showQuestion.execute(c.req.valid("param").id, playerIdOf(c))),
     )
     .post("/:id/answers", matchIdParam, answerBody, async (c) => {
-      const { questionId, optionId } = c.req.valid("json");
+      const { questionId, answer } = c.req.valid("json");
       return c.json(
         await useCases.answerQuestion.execute(
           c.req.valid("param").id,
           playerIdOf(c),
           questionId,
-          optionId,
+          answer,
         ),
       );
     });

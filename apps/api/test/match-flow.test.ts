@@ -9,11 +9,17 @@ import type {
   UseCases,
 } from "../src/application";
 import {
+  AnswerOption,
+  Category,
   type GamificationEvent,
   type MatchEvent,
+  MultipleChoice,
   OverdueMatch,
   QUESTIONS_PER_ROUND,
+  Question,
+  TextEntry,
   WIN_BONUS,
+  WordOrder,
 } from "../src/domain";
 import { createApp } from "../src/http/app";
 import { categories, questions } from "./support/fixtures";
@@ -82,6 +88,25 @@ async function idOf(player: string): Promise<string> {
   return (await json<{ id: string }>(call(player, "GET", "/auth/me"))).id;
 }
 
+/** One question of each kind, enough for one round. */
+function mixedQuestions(categoryId: string): Question[] {
+  const question = (id: string, kind: Question["type"]) =>
+    new Question(id, categoryId, id, "EASY", kind);
+  return [
+    question(
+      "choice",
+      new MultipleChoice([
+        new AnswerOption("choice-ok", "right", true),
+        new AnswerOption("choice-no", "wrong", false),
+        new AnswerOption("choice-x", "wrong", false),
+        new AnswerOption("choice-y", "wrong", false),
+      ]),
+    ),
+    question("text-entry", new TextEntry(["die Rechnung"])),
+    question("order", new WordOrder(["Wann", "fährt", "der", "Zug", "ab"])),
+  ];
+}
+
 async function startMatch(): Promise<string> {
   await call(alice, "POST", "/api/matchmaking/search");
   const result = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
@@ -109,6 +134,7 @@ async function playTurn(
       call(player, "POST", `/api/matches/${matchId}/questions/next`),
     );
     askedQuestionIds.push(question.id);
+    if (question.kind !== "MULTIPLE_CHOICE") throw new Error("expected multiple choice");
     const optionId = question.options.find((o) =>
       o.id.endsWith(shouldAnswerCorrectly ? "-ok" : "-no"),
     )?.id;
@@ -116,11 +142,11 @@ async function playTurn(
     const result = await json<AnswerResult>(
       call(player, "POST", `/api/matches/${matchId}/answers`, {
         questionId: question.id,
-        optionId,
+        answer: { optionId },
       }),
     );
-    expect(result.isCorrect).toBe(shouldAnswerCorrectly);
-    expect(result.correctOptionId).toBe(`${question.id}-ok`);
+    expect(result.verdict).toBe(shouldAnswerCorrectly ? "CORRECT" : "WRONG");
+    expect(result.solution).toEqual({ kind: "MULTIPLE_CHOICE", optionId: `${question.id}-ok` });
     view = await json<MatchView>(call(player, "GET", `/api/matches/${matchId}`));
   }
 }
@@ -147,6 +173,51 @@ describe("matchmaking", () => {
 
   it("requires a player id", async () => {
     expect((await call(null, "POST", "/api/matchmaking/search")).status).toBe(401);
+  });
+
+  it("does not pair players who are searching in different languages", async () => {
+    const bobId = await idOf(bob);
+    const changed = await call(bob, "PUT", "/api/me/language", { language: "EN" });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ language: "EN" });
+    expect(await json(call(bob, "GET", "/api/me/language"))).toEqual({ language: "EN" });
+
+    const aliceSearch = await json<SearchResult>(call(alice, "POST", "/api/matchmaking/search"));
+    const bobSearch = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
+
+    expect(aliceSearch.status).toBe("searching");
+    expect(bobSearch.status).toBe("searching");
+    expect(await json<MatchSummary[]>(call(alice, "GET", "/api/matches"))).toEqual([]);
+    expect(await json<MatchSummary[]>(call(bob, "GET", "/api/matches"))).toEqual([]);
+    expect(await useCases.getPlayerLanguage.execute(bobId)).toBe("EN");
+  });
+
+  it("updates a waiting lobby when its player changes language", async () => {
+    const waiting = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
+    expect(waiting.status).toBe("searching");
+
+    expect((await call(bob, "PUT", "/api/me/language", { language: "EN" })).status).toBe(200);
+    expect((await call(alice, "PUT", "/api/me/language", { language: "EN" })).status).toBe(200);
+
+    const result = await json<SearchResult>(call(alice, "POST", "/api/matchmaking/search"));
+    expect(result.status).toBe("matched");
+    if (result.status !== "matched") return;
+    expect((await matches.byId(result.matchId))?.language).toBe("EN");
+  });
+
+  it("uses the selected language for a match and its questions", async () => {
+    await call(alice, "PUT", "/api/me/language", { language: "EN" });
+    await call(bob, "PUT", "/api/me/language", { language: "EN" });
+    const matchId = await startMatch();
+    const view = await json<MatchView>(call(alice, "GET", `/api/matches/${matchId}`));
+
+    expect(view.language).toBe("EN");
+    expect(view.current?.categories?.every(({ id }) => id.startsWith("en-"))).toBe(true);
+    await call(alice, "POST", `/api/matches/${matchId}/category`, { categoryId: "en-food" });
+    const selected = await json<QuestionView>(
+      call(alice, "POST", `/api/matches/${matchId}/questions/next`),
+    );
+    expect(selected.id.startsWith("en-food-")).toBe(true);
   });
 });
 
@@ -226,7 +297,7 @@ describe("match", () => {
     expect(await progress()).toMatchObject({ isQuestionShown: true });
     await call(alice, "POST", `/api/matches/${matchId}/answers`, {
       questionId: question.id,
-      optionId: null,
+      answer: null,
     });
     expect(await progress()).toMatchObject({
       answeredCount: 1,
@@ -258,15 +329,15 @@ describe("match", () => {
     const question = await json<QuestionView>(
       call(alice, "POST", `/api/matches/${matchId}/questions/next`),
     );
-    expect(question).toMatchObject({ timeLimitMs: 20_000, remainingMs: 20_000 });
-    expect(question.options[0]).not.toHaveProperty("isCorrect");
+    expect(question).toMatchObject({ timeLimitMs: 10_000, remainingMs: 10_000 });
+    expect(JSON.stringify(question)).not.toContain("isCorrect");
 
     // Showing it again (e.g. after a reload) keeps the clock running.
     advance(5_000);
     const again = await json<QuestionView>(
       call(alice, "POST", `/api/matches/${matchId}/questions/next`),
     );
-    expect(again).toMatchObject({ id: question.id, remainingMs: 15_000 });
+    expect(again).toMatchObject({ id: question.id, remainingMs: 5_000 });
   });
 
   it("measures the answer time on the server", async () => {
@@ -280,13 +351,13 @@ describe("match", () => {
     const result = await json<AnswerResult>(
       call(alice, "POST", `/api/matches/${matchId}/answers`, {
         questionId: question.id,
-        optionId: `${question.id}-ok`,
+        answer: { optionId: `${question.id}-ok` },
         // Ignored: clients cannot claim to have been faster.
         timeNeededMs: 0,
       }),
     );
 
-    expect(result.isCorrect).toBe(false);
+    expect(result.verdict).toBe("WRONG");
   });
 
   it("rejects an answer to a question that was not shown", async () => {
@@ -295,7 +366,7 @@ describe("match", () => {
 
     const res = await call(alice, "POST", `/api/matches/${matchId}/answers`, {
       questionId: "food-1",
-      optionId: "food-1-ok",
+      answer: { optionId: "food-1-ok" },
     });
 
     expect(res.status).toBe(409);
@@ -350,18 +421,77 @@ describe("match", () => {
     const result = await json<AnswerResult>(
       call(alice, "POST", `/api/matches/${matchId}/answers`, {
         questionId: question.id,
-        optionId: null,
+        answer: null,
       }),
     );
 
-    expect(result.isCorrect).toBe(false);
+    expect(result.verdict).toBe("WRONG");
   });
 
-  it("validates the answer body", async () => {
+  it("validates the shape of the answer body", async () => {
     const matchId = await startMatch();
-    const res = await call(alice, "POST", `/api/matches/${matchId}/answers`, { questionId: "x" });
+    const answer = (body: unknown) => call(alice, "POST", `/api/matches/${matchId}/answers`, body);
 
-    expect(res.status).toBe(400);
+    expect((await answer({ questionId: "x" })).status).toBe(400);
+  });
+
+  it("rejects an answer the question cannot read", async () => {
+    const matchId = await startMatch();
+    await call(alice, "POST", `/api/matches/${matchId}/category`, { categoryId: "food" });
+    const question = await json<QuestionView>(
+      call(alice, "POST", `/api/matches/${matchId}/questions/next`),
+    );
+    const answer = (given: unknown) =>
+      call(alice, "POST", `/api/matches/${matchId}/answers`, {
+        questionId: question.id,
+        answer: given,
+      });
+
+    expect((await answer("food-1-ok")).status).toBe(400);
+    expect((await answer({ text: "right" })).status).toBe(400);
+    expect((await answer({ choice: "food-1-ok" })).status).toBe(400);
+  });
+
+  it("plays a round that mixes all kinds of questions", async () => {
+    const words = new Category("words", "Words");
+    ({ useCases } = inMemoryUseCases([words], mixedQuestions(words.id), { now: () => now }));
+    app = createApp({ useCases });
+    const matchId = await startMatch();
+    await call(alice, "POST", `/api/matches/${matchId}/category`, { categoryId: words.id });
+
+    const verdicts: Record<string, string> = {};
+    for (let i = 0; i < QUESTIONS_PER_ROUND; i++) {
+      const question = await json<QuestionView>(
+        call(alice, "POST", `/api/matches/${matchId}/questions/next`),
+      );
+      const answer =
+        question.kind === "MULTIPLE_CHOICE"
+          ? { optionId: "choice-ok" }
+          : question.kind === "TEXT_ENTRY"
+            ? { text: "die Rechnug" }
+            : { words: ["Wann", "fährt", "der", "Zug", "ab"] };
+      const result = await json<AnswerResult>(
+        call(alice, "POST", `/api/matches/${matchId}/answers`, {
+          questionId: question.id,
+          answer,
+        }),
+      );
+      verdicts[question.kind] = result.verdict;
+      if (question.kind === "TEXT_ENTRY") {
+        expect(result.verdict).toBe("ALMOST");
+        expect(result.given).toEqual({ kind: "TEXT_ENTRY", text: "die Rechnug" });
+        expect(result.solution).toEqual({ kind: "TEXT_ENTRY", text: "die Rechnung" });
+      }
+    }
+
+    expect(verdicts).toEqual({
+      MULTIPLE_CHOICE: "CORRECT",
+      TEXT_ENTRY: "ALMOST",
+      WORD_ORDER: "CORRECT",
+    });
+    // An almost correct answer earns the full point.
+    const view = await json<MatchView>(call(alice, "GET", `/api/matches/${matchId}`));
+    expect(view.yourScore).toBe(3);
   });
 });
 
@@ -431,7 +561,7 @@ describe("match expiry", () => {
     );
     await call(alice, "POST", `/api/matches/${matchId}/answers`, {
       questionId: question.id,
-      optionId: `${question.id}-ok`,
+      answer: { optionId: `${question.id}-ok` },
     });
     advance(TURN_TIMEOUT_MS);
 

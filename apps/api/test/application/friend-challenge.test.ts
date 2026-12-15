@@ -3,6 +3,7 @@ import { AcceptFriendChallenge } from "../../src/application/accept-friend-chall
 import { DeclineFriendChallenge } from "../../src/application/decline-friend-challenge";
 import { InviteFriend } from "../../src/application/invite-friend";
 import { ListFriendChallenges } from "../../src/application/list-friend-challenges";
+import { Transactional } from "../../src/application/transactional";
 import { DEFAULT_TURN_TIMEOUT_MS, Player } from "../../src/domain";
 import {
   InMemoryFriendChallengeRepository,
@@ -20,17 +21,16 @@ function setup() {
   const challenges = new InMemoryFriendChallengeRepository();
   const matches = new InMemoryMatchRepository();
   const transaction = { run: <T>(work: () => Promise<T>) => work() };
-  const invite = new InviteFriend(players, challenges, transaction, () => now);
+  const invite = new Transactional(new InviteFriend(players, challenges, () => now), transaction);
   const list = new ListFriendChallenges(challenges, players);
-  const accept = new AcceptFriendChallenge(
-    challenges,
-    players,
-    matches,
+  const accept = new Transactional(
+    new AcceptFriendChallenge(challenges, players, matches, () => now, DEFAULT_TURN_TIMEOUT_MS),
     transaction,
-    () => now,
-    DEFAULT_TURN_TIMEOUT_MS,
   );
-  const decline = new DeclineFriendChallenge(challenges, players, transaction, () => now);
+  const decline = new Transactional(
+    new DeclineFriendChallenge(challenges, players, () => now),
+    transaction,
+  );
 
   return {
     players,
@@ -145,6 +145,24 @@ describe("friend challenge use cases", () => {
       status: "STARTED",
       players: [challenger.id, challenged.id],
     });
+    await expect(ctx.accept.execute(pending.id, challenged.id)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "Challenge has already been resolved",
+    });
+    expect(await ctx.matches.forPlayer(challenger.id)).toHaveLength(1);
+  });
+
+  it("starts an accepted friend match in the challenger's active language", async () => {
+    const ctx = setup();
+    await seedPlayers(ctx.players);
+    const englishChallenger = Player.create(challenger.id, challenger.username, "hash-a", "EN");
+    await ctx.players.save(englishChallenger);
+    const invitation = await ctx.invite.execute(englishChallenger.id, "bob");
+
+    const accepted = await ctx.accept.execute(invitation.id, challenged.id);
+    const createdMatch = await ctx.matches.byId(accepted.matchId);
+
+    expect(createdMatch?.language).toBe("EN");
   });
 
   it("declines only by the challenged Player and prevents responding twice", async () => {
@@ -154,16 +172,32 @@ describe("friend challenge use cases", () => {
 
     await expect(ctx.decline.execute(pending.id, challenger.id)).rejects.toMatchObject({
       code: "NOT_ALLOWED",
+      message: "Only the invited Player may decline this challenge",
     });
     const declined = await ctx.decline.execute(pending.id, challenged.id);
 
     expect(declined.status).toBe("DECLINED");
     expect(declined.respondedAt).not.toBeNull();
+    expect(await ctx.matches.forPlayer(challenger.id)).toHaveLength(0);
     await expect(ctx.accept.execute(pending.id, challenged.id)).rejects.toMatchObject({
       code: "CONFLICT",
     });
     await expect(ctx.decline.execute(pending.id, challenged.id)).rejects.toMatchObject({
       code: "CONFLICT",
+      message: "Challenge has already been resolved",
+    });
+  });
+
+  it("reports a missing challenge before invoking domain response rules", async () => {
+    const ctx = setup();
+
+    await expect(ctx.accept.execute("missing-challenge", challenged.id)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Challenge not found",
+    });
+    await expect(ctx.decline.execute("missing-challenge", challenged.id)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Challenge not found",
     });
   });
 });
