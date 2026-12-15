@@ -25,9 +25,9 @@ import { createApp } from "../src/http/app";
 import { categories, questions } from "./support/fixtures";
 import { type InMemoryMatchRepository, inMemoryUseCases } from "./support/in-memory-repositories";
 
-const alice = "00000000-0000-4000-8000-00000000000a";
-const bob = "00000000-0000-4000-8000-00000000000b";
-const carol = "00000000-0000-4000-8000-00000000000c";
+const alice = "alice";
+const bob = "bob";
+const carol = "carol";
 
 const TURN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
@@ -192,6 +192,51 @@ describe("matchmaking", () => {
     expect(await useCases.getPlayerLanguage.execute(bobId)).toBe("EN");
   });
 
+  it("lets a waiting player cancel the search, so nobody is paired with them", async () => {
+    const waiting = await json<SearchResult>(call(alice, "POST", "/api/matchmaking/search"));
+    if (waiting.status !== "searching") throw new Error("alice should wait");
+
+    expect(
+      (await call(bob, "POST", `/api/matchmaking/lobbies/${waiting.lobbyId}/cancel`)).status,
+    ).toBe(403);
+    const cancelled = await call(
+      alice,
+      "POST",
+      `/api/matchmaking/lobbies/${waiting.lobbyId}/cancel`,
+    );
+    expect(cancelled.status).toBe(204);
+    expect(
+      await json(call(alice, "GET", `/api/matchmaking/lobbies/${waiting.lobbyId}`)),
+    ).toMatchObject({ status: "CANCELLED", matchId: null });
+
+    const bobSearch = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
+    expect(bobSearch.status).toBe("searching");
+  });
+
+  it("ignores spaces around the username at login", async () => {
+    const padded = await app.request("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "http://localhost" },
+      body: JSON.stringify({ username: ` ${alice} `, password: "test-password" }),
+    });
+
+    expect(await padded.json()).toEqual({ id: await idOf(alice), username: alice });
+  });
+
+  it("rejects a too long username with 400", async () => {
+    const res = await app.request("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "http://localhost" },
+      body: JSON.stringify({ username: "x".repeat(500), password: "test-password" }),
+    });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("answers 404 for a malformed lobby id", async () => {
+    expect((await call(alice, "GET", "/api/matchmaking/lobbies/xyz")).status).toBe(404);
+  });
+
   it("updates a waiting lobby when its player changes language", async () => {
     const waiting = await json<SearchResult>(call(bob, "POST", "/api/matchmaking/search"));
     expect(waiting.status).toBe("searching");
@@ -247,6 +292,10 @@ describe("match", () => {
     expect(aliceView.opponentScore).toBe(0);
     expect(aliceView.turnDeadline).toBeNull();
     expect(bobView).toMatchObject({ status: "COMPLETED", result: "LOST", opponentScore: total });
+    expect(aliceView.opponentUsername).toBe(bob);
+    expect(bobView.opponentUsername).toBe(alice);
+    const [aliceSummary] = await json<MatchSummary[]>(call(alice, "GET", "/api/matches"));
+    expect(aliceSummary?.opponentUsername).toBe(bob);
     expect(aliceView.rounds.map((r) => r.status)).toEqual(["COMPLETED", "COMPLETED", "COMPLETED"]);
 
     const list = await json<MatchView[]>(call(bob, "GET", "/api/matches"));
@@ -620,7 +669,7 @@ describe("match expiry", () => {
     const overdueId = await startMatch();
     advance(TURN_TIMEOUT_MS);
     await call(carol, "POST", "/api/matchmaking/search");
-    const dave = "00000000-0000-4000-8000-00000000000d";
+    const dave = "dave";
     await call(dave, "POST", "/api/matchmaking/search");
 
     expect(await matches.findIdsSatisfying(new OverdueMatch(now))).toEqual([overdueId]);

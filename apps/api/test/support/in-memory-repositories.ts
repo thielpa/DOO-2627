@@ -124,6 +124,10 @@ export class InMemoryPlayerRepository implements PlayerRepository {
     return this.players.get(id) ?? null;
   }
 
+  async byIds(ids: readonly string[]) {
+    return [...this.players.values()].filter((player) => ids.includes(player.id));
+  }
+
   async byUsername(username: string) {
     const normalizedUsername = username.toLowerCase();
     return (

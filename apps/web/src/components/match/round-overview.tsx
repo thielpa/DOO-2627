@@ -2,7 +2,13 @@ import type { MatchView } from "../../lib/api";
 
 const dash = (value: number | null) => (value === null ? "–" : value);
 
-export function RoundOverview({ rounds }: { rounds: MatchView["rounds"] }) {
+export function RoundOverview({
+  rounds,
+  opponentUsername,
+}: {
+  rounds: MatchView["rounds"];
+  opponentUsername: string;
+}) {
   return (
     <table className="w-full text-center">
       <thead className="text-sm text-gray-500">
@@ -10,7 +16,7 @@ export function RoundOverview({ rounds }: { rounds: MatchView["rounds"] }) {
           <th className="p-2">Round</th>
           <th className="p-2">Category</th>
           <th className="p-2">You</th>
-          <th className="p-2">Opponent</th>
+          <th className="p-2">{opponentUsername}</th>
         </tr>
       </thead>
       <tbody>

@@ -5,8 +5,8 @@ import type { DailyQuestKind } from "../../../../domain/gamification/quest/daily
 export class DailyQuestRecord {
   id!: string;
   playerId!: string;
-  /** Written as a Date; read back from Postgres as a "YYYY-MM-DD" string. */
-  validOn!: Date | string;
+  /** YYYY-MM-DD: MikroORM maps a `date` column to a string, not a Date. */
+  validOn!: string;
   questType!: DailyQuestKind;
 }
 

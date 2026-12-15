@@ -46,6 +46,7 @@ function LoginPage() {
             autoComplete="username"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
+            maxLength={30}
             required
           />
         </div>

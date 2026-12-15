@@ -68,7 +68,8 @@ function MatchPage() {
 
       {areResultsVisible && (
         <p className="text-center text-2xl">
-          You <strong>{view.yourScore}</strong> : <strong>{view.opponentScore}</strong> Opponent
+          You <strong>{view.yourScore}</strong> : <strong>{view.opponentScore}</strong>{" "}
+          {view.opponentUsername}
         </p>
       )}
 
@@ -86,7 +87,9 @@ function MatchPage() {
         onAnswer={(q, given, position) => answer.mutate({ question: q, given, position })}
       />
 
-      {areResultsVisible && <RoundOverview rounds={view.rounds} />}
+      {areResultsVisible && (
+        <RoundOverview rounds={view.rounds} opponentUsername={view.opponentUsername} />
+      )}
     </section>
   );
 }

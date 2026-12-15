@@ -92,8 +92,9 @@ time order.
 - **Something exists before the match does:** Choosing a game mode and finding an opponent
   happen before there is a match with rounds and questions, so these events cannot belong to
   `Match`. That led to the **`Lobby`** aggregate: it holds the game mode and goes from
-  `SEARCHING` to `READY` once enough players joined, and only then is a match started
-  ([`lobby.ts:58-69`](../apps/api/src/domain/matchmaking/lobby.ts#L58-L69)).
+  `SEARCHING` to `READY` once enough players joined, and only then is a match started. A player
+  who stops waiting moves it from `SEARCHING` to `CANCELLED`
+  ([`lobby.ts:77-107`](../apps/api/src/domain/matchmaking/lobby.ts#L77-L107)).
 - **The 48 h friend request expiry:** The time-based event _friend request deadline passed_ needs
   a policy that expires the request unless it was accepted before. To decide this, the request
   has to know its own deadline and whether it was answered, so **`FriendRequest`** got a status
@@ -169,9 +170,9 @@ questions, which several contexts read.
   `Player`.
 - **Matchmaking:** a **Lobby** holds the chosen game mode (`SOLO_RANDOM`, `SOLO_FRIEND`, `TEAMS`,
   `TOURNAMENT`), the play mode (`TURN_BASED`, `REAL_TIME`) and its status (`SEARCHING`, `READY`,
-  `STARTED`). A **MatchInvitation** is a `CHALLENGE` (1vs1) or `TEAM` invitation. A **Team** groups
-  players. A **Tournament** has a phase (`REGISTRATION`, `GROUP_PHASE`, `ELIMINATION`, `ENDED`) and
-  owns its **TournamentGroup**s and **EliminationRound**s.
+  `STARTED`, `CANCELLED`). A **MatchInvitation** is a `CHALLENGE` (1vs1) or `TEAM` invitation. A
+  **Team** groups players. A **Tournament** has a phase (`REGISTRATION`, `GROUP_PHASE`,
+  `ELIMINATION`, `ENDED`) and owns its **TournamentGroup**s and **EliminationRound**s.
 - **Quiz Match:** a **Match** has a game mode, play mode, difficulty and status (`UPCOMING`,
   `STARTED`, `COMPLETED`, `EXPIRED`). It consists of **Round**s, each with a deadline and the time
   its question was shown. A **PlayerAnswer** records the time a player needed, the given **Answer**

@@ -1,6 +1,14 @@
 import { isLanguage, type Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 
+export const USERNAME_MAX_LENGTH = 30;
+
+function isValidUsername(username: string): boolean {
+  return (
+    username.length > 0 && username.length <= USERNAME_MAX_LENGTH && username.trim() === username
+  );
+}
+
 /** Public representation of a Player. Authentication data is deliberately excluded. */
 export interface PlayerJson {
   id: string;
@@ -26,8 +34,11 @@ export class Player {
     if (id.length === 0) {
       throw new DomainError("CONFLICT", "Player ID cannot be empty");
     }
-    if (username.length === 0) {
-      throw new DomainError("CONFLICT", "Player username cannot be empty");
+    if (!isValidUsername(username)) {
+      throw new DomainError(
+        "INVALID",
+        `A username needs 1 to ${USERNAME_MAX_LENGTH} characters and no spaces at its ends`,
+      );
     }
     if (passwordHash.length === 0) {
       throw new DomainError("CONFLICT", "Player password hash cannot be empty");

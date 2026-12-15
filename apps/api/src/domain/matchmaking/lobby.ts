@@ -2,7 +2,7 @@ import type { Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 import type { GameMode } from "./game-mode";
 
-export type LobbyStatus = "SEARCHING" | "READY" | "STARTED";
+export type LobbyStatus = "SEARCHING" | "READY" | "STARTED" | "CANCELLED";
 
 const PLAYERS_PER_LOBBY = 2;
 // Lobbies for friends, teams and tournaments need invitations and teams, which don't exist yet.
@@ -85,6 +85,17 @@ export class Lobby {
     if (this._players.length === PLAYERS_PER_LOBBY) {
       this._status = "READY";
     }
+  }
+
+  /** The waiting player stops searching; a lobby that found an opponent cannot be cancelled. */
+  cancel(playerId: string): void {
+    if (!this.isParticipant(playerId)) {
+      throw new DomainError("NOT_ALLOWED", "Player is not part of this lobby");
+    }
+    if (this._status !== "SEARCHING") {
+      throw new DomainError("CONFLICT", "Lobby is not searching for players");
+    }
+    this._status = "CANCELLED";
   }
 
   start(matchId: string): void {

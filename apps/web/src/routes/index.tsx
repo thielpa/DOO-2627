@@ -1,8 +1,7 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button } from "primereact/button";
 import { Message } from "primereact/message";
-import { Tag } from "primereact/tag";
 import { FriendChallengePanel } from "../components/friend-challenges/friend-challenge-panel";
 import { DailyQuestCard } from "../components/gamification/daily-quest-card";
 import { LanguagePicker } from "../components/language-picker";
@@ -14,14 +13,6 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const health = useQuery({
-    queryKey: ["health"],
-    queryFn: async () => {
-      const res = await api.api.health.$get();
-      if (!res.ok) throw new Error(`Health check failed: ${res.status}`);
-      return res.json();
-    },
-  });
   const navigate = useNavigate();
   const search = useMutation({
     mutationFn: () => unwrap(api.api.matchmaking.search.$post()),
@@ -34,16 +25,6 @@ function HomePage() {
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-3xl font-bold">Languageduel</h1>
-      <p>
-        API status:{" "}
-        {health.isPending ? (
-          <Tag value="checking" severity="info" />
-        ) : health.isError ? (
-          <Tag value="unreachable" severity="danger" />
-        ) : (
-          <Tag value={health.data.status} severity="success" />
-        )}
-      </p>
 
       <LanguagePicker />
 
