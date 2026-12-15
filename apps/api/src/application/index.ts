@@ -6,6 +6,7 @@ import {
   type FriendChallengeRepository,
   type LobbyRepository,
   type MatchRepository,
+  type NotificationRepository,
   type PlayerRepository,
   type QuestionRepository,
   type RewardProgressRepository,
@@ -16,6 +17,7 @@ import {
 import { AcceptFriendChallenge } from "./accept-friend-challenge";
 import { AnswerQuestion } from "./answer-question";
 import { AuthenticatePlayer } from "./authenticate-player";
+import { CancelSearch } from "./cancel-search";
 import { ChooseCategory } from "./choose-category";
 import { ChooseLanguage } from "./choose-language";
 import { CreateSession } from "./create-session";
@@ -36,6 +38,7 @@ import { InviteFriend } from "./invite-friend";
 import { ListCategories } from "./list-categories";
 import { ListFriendChallenges } from "./list-friend-challenges";
 import { ListMyMatches } from "./list-my-matches";
+import { createNotificationUseCases, type NotificationOptions } from "./notification";
 import type { PasswordHasher } from "./password-hasher";
 import { SearchRandomOpponent } from "./search-random-opponent";
 import { ShowQuestion } from "./show-question";
@@ -71,6 +74,13 @@ export { GetPlayerLanguage } from "./get-player-language";
 export type { CategoryView } from "./list-categories";
 export type { FriendChallengeLists } from "./list-friend-challenges";
 export type { MatchResult, MatchSummary } from "./match-summary";
+export type {
+  ListNotificationsResult,
+  NotificationEventHandlers,
+  NotificationView,
+  RelayResult,
+} from "./notification";
+export { InvalidNotificationQuery } from "./notification";
 export type { PasswordHasher } from "./password-hasher";
 export type { SearchResult } from "./search-random-opponent";
 export type { QuestionView } from "./show-question";
@@ -93,6 +103,8 @@ export interface Repositories {
   rewardProgresses: RewardProgressRepository;
   dailyQuests: DailyQuestRepository;
   rewardSources: RewardSource[];
+  // Notification
+  notifications: NotificationRepository;
   transaction: Transaction;
 }
 
@@ -100,13 +112,18 @@ export interface UseCaseOptions {
   now?: () => Date;
   /** How long a player has for their turn before they lose the match. */
   turnTimeoutMs?: number;
+  notification?: NotificationOptions;
 }
 
 export function createUseCases(
   repositories: Repositories,
   passwordHasher: PasswordHasher,
   events: EventDispatcher,
-  { now = () => new Date(), turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS }: UseCaseOptions = {},
+  {
+    now = () => new Date(),
+    turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS,
+    notification = {},
+  }: UseCaseOptions = {},
 ) {
   const {
     categories,
@@ -116,6 +133,7 @@ export function createUseCases(
     players,
     sessions,
     friendChallenges,
+    notifications,
     dailyQuests,
     transaction,
   } = repositories;
@@ -146,10 +164,11 @@ export function createUseCases(
       new SearchRandomOpponent(lobbies, matches, players, now, turnTimeoutMs),
       transaction,
     ),
+    cancelSearch: new Transactional(new CancelSearch(lobbies), transaction),
     getLobby: new GetLobby(lobbies),
     listCategories: new ListCategories(categories),
-    listMyMatches: new ListMyMatches(matches),
-    getMatchView: new GetMatchView(matches, categories),
+    listMyMatches: new ListMyMatches(matches, players),
+    getMatchView: new GetMatchView(matches, categories, players),
     chooseCategory: new Transactional(new ChooseCategory(matches, questions, now), transaction),
     showQuestion: new Transactional(new ShowQuestion(matches, questions, now), transaction),
     answerQuestion: new Transactional(
@@ -163,6 +182,7 @@ export function createUseCases(
       transaction,
     ),
     ...createGamificationUseCases(gamificationRepositories, events, now),
+    ...createNotificationUseCases(notifications, transaction, now, notification),
   };
 }
 

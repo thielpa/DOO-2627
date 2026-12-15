@@ -84,6 +84,7 @@ const summary: MatchSummary = {
   difficulty: "MEDIUM",
   language: "DE",
   startedAt: "2026-11-05T10:00:00.000Z",
+  opponentUsername: "bob",
   isYourTurn: true,
   turnDeadline: new Date(Date.now() + 5 * 60 * 60 * 1000 + 60_000).toISOString(),
   yourScore: 2,
@@ -659,6 +660,25 @@ it("shows the scores while waiting for the opponent", async () => {
 
   expect(await screen.findByText("Waiting for your opponent…")).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "bob" })).toBeInTheDocument();
+});
+
+it("lets me cancel the search for an opponent", async () => {
+  const fetch = stubApi({
+    "GET /api/matchmaking/lobbies/l1": () => ({ id: "l1", status: "SEARCHING", matchId: null }),
+    "POST /api/matchmaking/lobbies/l1/cancel": () => new Response(null, { status: 204 }),
+  });
+  renderAt("/lobby/l1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel search" }));
+
+  expect(await screen.findByLabelText("Practice language")).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.some(
+      ([input, init]) =>
+        String(input).includes("/api/matchmaking/lobbies/l1/cancel") && init?.method === "POST",
+    ),
+  ).toBe(true);
 });
 
 const finished = (id: string, status: "COMPLETED" | "EXPIRED", result: MatchSummary["result"]) => ({

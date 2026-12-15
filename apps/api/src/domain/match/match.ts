@@ -277,9 +277,13 @@ export class Match {
     return this._rounds.reduce((sum, round) => sum + round.correctCount(playerId), 0);
   }
 
+  /**
+   * The opponent's results of a round are shown once both players finished it: earlier, the
+   * second player could learn from them, and the first would see a count that is not final.
+   */
   visibleOpponentCorrectCount(round: ReadonlyRound, viewerId: string): number | null {
     const opponentId = this.opponentOf(viewerId);
-    return this.isOver() || round.isRevealedTo(viewerId) ? round.correctCount(opponentId) : null;
+    return this.isOver() || round.status === "COMPLETED" ? round.correctCount(opponentId) : null;
   }
 
   visibleOpponentScore(viewerId: string): number {

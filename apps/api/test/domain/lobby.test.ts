@@ -24,6 +24,23 @@ describe("Lobby", () => {
     expect(lobby.players).toEqual(["alice", "bob"]);
   });
 
+  it("can be cancelled by its waiting player", () => {
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
+
+    expect(() => lobby.cancel("bob")).toThrow(DomainError);
+    lobby.cancel("alice");
+
+    expect(lobby.status).toBe("CANCELLED");
+    expect(() => lobby.join("bob")).toThrow(DomainError);
+  });
+
+  it("cannot be cancelled once an opponent joined", () => {
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
+    lobby.join("bob");
+
+    expect(() => lobby.cancel("alice")).toThrow(DomainError);
+  });
+
   it("does not let a player join their own lobby", () => {
     const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
 

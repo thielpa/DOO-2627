@@ -39,11 +39,6 @@ export class UtcDay {
     return instant.toISOString().slice(0, 10) === this.value;
   }
 
-  /** Returns a new Date at midnight UTC for date-only persistence mappings. */
-  toDate(): Date {
-    return new Date(`${this.value}T00:00:00.000Z`);
-  }
-
   toString(): string {
     return this.value;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { DomainError, Player } from "../../src/domain";
+import { DomainError, Player, USERNAME_MAX_LENGTH } from "../../src/domain";
 
 describe("Player", () => {
   it("creates a player with an ID, username, and password hash", () => {
@@ -27,6 +27,15 @@ describe("Player", () => {
 
   it("rejects an empty username", () => {
     expect(() => Player.create("player-1", "", "argon-hash", "DE")).toThrow(DomainError);
+  });
+
+  it("rejects blank, padded and too long usernames", () => {
+    for (const username of ["   ", " alice", "alice ", "a".repeat(USERNAME_MAX_LENGTH + 1)]) {
+      expect(() => Player.create("player-1", username, "argon-hash", "DE")).toThrow(DomainError);
+    }
+    expect(
+      Player.create("player-1", "a".repeat(USERNAME_MAX_LENGTH), "argon-hash", "DE"),
+    ).toBeDefined();
   });
 
   it("rejects an empty password hash", () => {

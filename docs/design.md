@@ -12,7 +12,7 @@ and each player has a deadline for their turn.
 Implemented so far (iteration 4): accounts with a choice of language (German or English), 1vs1
 matches against a random opponent of the same language or a challenged friend, with categories,
 turn deadlines and match expiry, three question types (multiple choice, typed answer, word order from
-change scenario 4.2), in-app notifications when it is a player's turn or a match ends, and
+change scenario 4.2), in-app notifications when it is a player's turn or a match ends (change scenario 4.3), and
 gamification with scores, a leaderboard, badges, daily quests and reward claims.
 
 Not implemented yet: the Teams and Tournament modes, the Social context (friend requests, a friend
@@ -101,8 +101,9 @@ time order.
 - **Something exists before the match does:** Choosing a game mode and finding an opponent
   happen before there is a match with rounds and questions, so these events cannot belong to
   `Match`. That led to the **`Lobby`** aggregate: it holds the game mode and goes from
-  `SEARCHING` to `READY` once enough players joined, and only then is a match started
-  ([`lobby.ts:58-69`](../apps/api/src/domain/matchmaking/lobby.ts#L58-L69)).
+  `SEARCHING` to `READY` once enough players joined, and only then is a match started. A player
+  who stops waiting moves it from `SEARCHING` to `CANCELLED`
+  ([`lobby.ts:77-107`](../apps/api/src/domain/matchmaking/lobby.ts#L77-L107)).
 - **The 48 h friend request expiry:** The time-based event _friend request deadline passed_ needs
   a policy that expires the request unless it was accepted before. To decide this, the request
   has to know its own deadline and whether it was answered, so **`FriendRequest`** got a status
@@ -183,6 +184,9 @@ several contexts read.
   which also sets its time limit (see 4.2 and 5.7).
 - **Gamification** rewards playing: a **Score** is earned for a match or a claimed reward, and
   **RewardProgress** tracks a player's way towards a **Badge** or **DailyQuest**.
+- **Notification** tells a player about their match: a **Notification** (`TURN_PASSED`,
+  `MATCH_COMPLETED` or `MATCH_EXPIRED`) belongs to one recipient and owns one **Delivery** per
+  channel (`IN_APP`, `EMAIL`), each `PENDING`, `SENT` or `FAILED` (see 4.3).
 
 **Rules the diagram cannot show**
 
@@ -201,8 +205,12 @@ several contexts read.
 - **Fair play.** A question is never asked twice in a match, and a player sees the opponent's
   results of a round only once both players finished it.
 - **Finding a random opponent.** A searching player joins an open lobby of the same game mode and
-  language or opens one; with two `players` the lobby is `READY` and starts the match. A challenge
-  between friends starts a match directly, without a lobby, in the `playMode` the challenger chose.
+  language or opens one; with two `players` the lobby is `READY` and starts the match. A player
+  still waiting can stop searching, which moves the lobby to `CANCELLED`. A challenge between
+  friends starts a match directly, without a lobby, in the `playMode` the challenger chose.
+- **Notifications know matches and players by ID only.** `recipientId` and `matchId` are plain
+  ids: the Notification context depends only on the shared event contract (see 4.3), and a
+  repeated event creates no second notification.
 
 **Languages (implemented).** In the code, `Language` is simply `"DE" | "EN"`. Every `Category`
 and `Question` belongs to one language, and a `Player` has an active language, which they change
@@ -288,17 +296,19 @@ The diagram groups the target architecture into four subsystems:
 | Matchmaking       | Random search and Friend Challenges. Teams/tournaments are planned. Aggregates: Lobby, FriendChallenge. |
 | Match / Gameplay  | Asynchronous 1vs1 rounds, questions, turn deadlines, expiry and completion.                             |
 | Gamification      | Scores, leaderboard, badges, daily quests and reward claims.                                            |
+| Notification      | Turns match events into stored notifications, delivers them per channel and serves the bell (see 4.3).  |
 | Social            | No separate Social context is implemented; result sharing and general friend requests are planned.      |
 | Real-Time Gateway | Planned: live match session (WebSocket), presence and reconnection.                                     |
 
-| From              | To                    | Trigger                                  |
-| ----------------- | --------------------- | ---------------------------------------- |
-| Account / Profile | Matchmaking           | authenticated Player selects a mode      |
-| Matchmaking       | Match / Gameplay      | match created                            |
-| Match / Gameplay  | Gamification          | match completed → calculate score        |
-| Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match |
-| Match, Social     | Notification Provider | planned push delivery                    |
-| Account / Profile | Player / Session      | username/password login                  |
+| From              | To                    | Trigger                                                      |
+| ----------------- | --------------------- | ------------------------------------------------------------ |
+| Account / Profile | Matchmaking           | authenticated Player selects a mode                          |
+| Matchmaking       | Match / Gameplay      | match created                                                |
+| Match / Gameplay  | Gamification          | match completed → calculate score                            |
+| Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match                     |
+| Match, Social     | Notification Provider | planned push delivery                                        |
+| Match / Gameplay  | Notification          | turn passed, match completed or expired (domain events, 4.3) |
+| Account / Profile | Player / Session      | username/password login                                      |
 
 The API is layered (see [architecture.md](architecture.md)); the modules are folders inside the
 layers (e.g. `domain/match`, `domain/matchmaking`).
@@ -594,6 +604,222 @@ No new component and no new dependency: the change stays inside the Match / Game
 the client.
 
 **Implementation status: implemented** (code in 5.7 and 5.8, diagrams as listed above).
+
+### 4.3 In-app notifications (iteration 2)
+
+> **"A player is told, inside the app, when something happens in their matches (their turn, a
+> finished match, an expired match), even if the player is not looking at that match."**
+
+#### 4.3.1 Context
+
+In iteration 1 the notification was only a `<<use>>` dependency on the external Notification
+Interface. In the new scenario the **Notification** bounded context is implemented:
+
+- The domain events of the match (`TurnPassed`, `MatchCompleted`, `MatchExpired`) create
+  a **Notification** for each affected player.
+- Each Notification has one **Delivery** per channel. Today only `IN_APP` exists; `EMAIL` is a
+  port without implementation.
+- The web client shows a bell with an unread counter and learns about new notifications by
+  polling.
+
+**Why this change is plausible.**
+
+- Matches are played turn by turn, and the players do not need to be online at the same time (see
+  1). A player has 24 hours for a turn (`TURN_DEADLINE_HOURS`); after that, the expiry job ends
+  the match and the player loses (`MatchExpired` with `missedByPlayerId`). Without a notification,
+  a player can lose a match only because they did not know it was their turn.
+- The component diagram of iteration 1 already has an external Notification Provider for e-mail
+  or push. So new channels are expected, and the context must accept them without changing the
+  rules that decide who is notified.
+- The Match context is owned by another team member, so the contract between both contexts must be
+  explicit and small.
+
+**Parts of the system affected.** Traced through the domain model and the components:
+
+| Part                                                                                    | Change                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Match`, `Round`, `PlayerAnswer`                                                        | None. `Match` already raises `TurnPassed`, `MatchCompleted` and `MatchExpired` (#17). `Round` and `PlayerAnswer` are not read: the events carry what the notifications need. |
+| `Lobby`, `FriendChallenge`, `Player`, `Category`, `Question`                            | None. Notification refers to players and matches by ID only, and does not show category or question data.                                                                    |
+| `Score`, `RewardProgress` (Gamification)                                                | None. Gamification subscribes to the same events on its own; the two contexts do not know each other.                                                                        |
+| Event contract (`domain/shared/events`)                                                 | None. The handlers read only `eventId`, `matchId`, `playerIds`, `winnerId`, `missedByPlayerId` and, for a turn, `fromPlayerId`, `toPlayerId`, `roundNumber` and `deadline`.  |
+| New: `Notification` (aggregate root), `Delivery`, `NotificationType`, `DeliveryChannel` | New Notification context: domain, three handlers, relay job, `DeliverySender` port and `InAppSender`, repository.                                                            |
+| Composition root (`main.ts`)                                                            | Three subscriptions to the event dispatcher and the start of the relay job.                                                                                                  |
+| Backend API (HTTP)                                                                      | New routes `GET /api/notifications` and `POST /api/notifications/:id/read`.                                                                                                  |
+| Client (React Web App)                                                                  | New bell component, polling hook (`useNotifications`) and a link in the header.                                                                                              |
+| Database                                                                                | New tables `notification` and `notification_delivery`; no change to existing tables.                                                                                         |
+
+**Situation before the change.** There was no notification code. The component diagram of
+iteration 1 only had `<<use>>` arrows from Match and Social to an external Notification Interface,
+and nothing behind them was built. A player saw that it was their turn only when they opened the
+match list, so they could miss a turn and lose the match by expiry.
+
+**Alternatives analysed.**
+
+- **A. Direct calls.** The Match use cases (or a handler in the match transaction) call the
+  provider for e-mail or push themselves.
+- **B. Notification context with event subscription, transactional outbox and polling.** The
+  context subscribes to the domain events, stores the Notification and its Deliveries in the
+  transaction of the match, and a relay sends them afterwards. The client polls a small REST API.
+- **C. Separate notification service with a message broker and push to the client.** Events go
+  through a broker (e.g. RabbitMQ or Kafka), and the client holds a WebSocket or SSE connection.
+
+#### 4.3.2 Coupling and cohesion
+
+The analysis uses the three dimensions of coupling from Khononov (_Balancing Coupling in Software
+Design_), as in 4.1:
+
+- **Strength:** how much knowledge two parts share. From strongest to weakest: _intrusive_ (uses
+  the internals of the other part), _functional_ (both implement the same business rule or must
+  change together), _model_ (shares the model of the other part) and _contract_ (knows only a
+  published interface).
+- **Distance:** how far apart the parts are: the same module, another module of the same
+  deployable, another deployable, or an external system. The larger the distance, the more a change
+  that crosses it costs.
+- **Volatility:** how likely the part that is depended on is to change.
+
+The rule: strong coupling is fine at a short distance (this is cohesion), and a long distance is
+fine with weak coupling (this is loose coupling). Strong coupling over a long distance is a problem
+when the other part changes often, because every change travels far ("global complexity").
+
+**Integrations per alternative.**
+
+- **A. Direct calls.**
+  - _A1, Match use cases → provider._ **Distance:** the longest, an external system. **Strength:**
+    functional. Match must know the model of the provider (format of a message, address, channel),
+    and it also owns the delivery rules: when to send and how often to retry. **Volatility:** high. Channels, providers and
+    their APIs change, and each change reaches the match code. Strong, distant and volatile, so this
+    is global complexity.
+  - _A2, match transaction → provider availability._ **Distance:** external system. **Strength:**
+    functional. The move of the player and the sending must succeed or fail together, but an
+    external call cannot join the database transaction. **Volatility:** high (the provider can be
+    slow or down). A provider failure breaks the move or loses the notification.
+- **B. Notification context with outbox and polling.**
+  - _B1, Notification handlers → event contract._ **Distance:** another module (Match and
+    Notification are separate contexts in the same deployable). **Strength:** contract. The events are
+    a published, versioned interface made for other contexts, not the internal model of `Match`.
+    The handlers read only a few of their fields (see "Parts of the system affected") and know
+    nothing about `Match`, `Round` or the game rules. A Biome rule stops Notification from importing
+    Match or Matchmaking code. **Volatility:** low. The events describe stable facts of the game. Weak coupling
+    over a distance, so this is loose coupling.
+  - _B2, handlers ↔ `Notification` model and outbox._ **Distance:** the same module. **Strength:**
+    functional. The rules "who is told what" and the state of each delivery must change together.
+    **Volatility:** high (new types and channels will come). Strong coupling at a short distance is
+    the cohesion we want: these changes stay inside the Notification module.
+  - _B3, relay → `DeliverySender` port._ **Distance:** the same module. **Strength:** contract. The
+    relay calls `send` and does not know if the channel is in-app or e-mail. **Volatility:** high,
+    because the channels change. The volatile part is behind a port, so a new channel is a new
+    adapter and the relay does not change.
+  - _B4, web client → REST API._ **Distance:** another deployable (browser and server).
+    **Strength:** contract. The client knows two routes, a JSON shape and an opaque cursor, not the
+    tables or the domain. **Volatility:** medium. The transport (polling) can change to SSE or
+    WebSocket later, but that change stays between the hook `useNotifications` and the route.
+- **C. Separate service with a broker.**
+  - _C1, Match → broker → Notification service._ **Distance:** another service, over the network.
+    **Strength:** contract (the same events as in B1). **Volatility:** low. Balanced, like B1, but
+    it needs a broker and a second deployable.
+  - _C2, Match database ↔ broker._ **Distance:** two separate systems. **Strength:** functional.
+    The match change and the message must be saved together (dual write). **Volatility:** high (a
+    broker can be down). This is global complexity again, and it is only solved with an outbox,
+    which is the core of B.
+
+| Integration                      | Strength   | Distance         | Volatility | Result                              |
+| -------------------------------- | ---------- | ---------------- | ---------- | ----------------------------------- |
+| A1 Match → provider              | functional | external system  | high       | **Global complexity**               |
+| A2 Match transaction → provider  | functional | external system  | high       | **Global complexity**               |
+| B1 Handlers → event contract     | contract   | other module     | low        | Balanced (loose coupling)           |
+| B2 Handlers ↔ Notification model | functional | same module      | high       | Balanced (cohesion)                 |
+| B3 Relay → `DeliverySender`      | contract   | same module      | high       | Balanced (volatility behind a port) |
+| B4 Client → REST API             | contract   | other deployable | medium     | Balanced (loose coupling)           |
+| C1 Match → broker → Notification | contract   | separate service | low        | Balanced, high infra cost           |
+| C2 Match database ↔ broker       | functional | separate system  | high       | **Global complexity** (dual write)  |
+
+**Summary.**
+
+| Criterion                              | A                          | B                             | C                              |
+| -------------------------------------- | -------------------------- | ----------------------------- | ------------------------------ |
+| Balance                                | Global complexity (A1, A2) | Balanced                      | Dual write needs an outbox too |
+| Notification sent if and only if saved | No                         | Yes (same transaction)        | Only with an outbox            |
+| Effort and new infrastructure          | Low at first, high later   | Medium, no new infrastructure | High (broker, push gateway)    |
+| Test without network                   | Hard                       | Good                          | Medium                         |
+
+**Cohesion.** The "before" column describes the planned design of iteration 1 (the `<<use>>`
+arrows), because no notification code existed.
+
+| Criterion                          | Before (planned direct calls)              | After (Notification context)                               |
+| ---------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| Responsibility of Match            | Rules, and it would also send the messages | Only rules; it publishes events                            |
+| Responsibility of Notification     | Does not exist                             | Create, store, deliver and read notifications (functional) |
+| Reasons for Notification to change | -                                          | New channel, new notification type, delivery policy        |
+| Rule "who is told what"            | Each service would decide when to notify   | One place maps events to recipients                        |
+
+#### 4.3.3 Decision and consequences
+
+> **Alternative B was chosen:** a **Notification context** that subscribes to the domain events of
+> the Match context, stores each Notification with its Deliveries as a **transactional outbox**,
+> and is read by the client through a **polling API with a cursor**.
+
+**Justification.**
+
+1. **Strong coupling stays close (B2).** The rules for recipients and the delivery state change
+   together, and they are in one module.
+2. **Weak coupling across the distance (B1, B4).** Notification depends only on the event contract
+   and the client only on a small REST interface. The Biome rule of
+   [D6](decisions/notification.md) makes this a CI check.
+3. **The volatile parts are contained (B3, B4).** A new channel is a new adapter behind
+   `DeliverySender`; a new transport for the client changes only `useNotifications` and the route.
+   Neither change reaches the Match context.
+4. **Sent if and only if saved.** The outbox rows are written in the transaction of the match; no
+   distributed transaction is needed.
+5. **No new infrastructure.** The relay is a polling job on the existing database. C remains
+   possible later: only the transport changes.
+
+**Pattern references.** The context is built around the _Transactional Outbox_
+([microservices.io](https://microservices.io/patterns/data/transactional-outbox.html)). Its terms
+are used in the code and diagrams: _Sender_ (the code that changes the state), _Database_,
+_Message outbox_ (a table that stores the messages) and _Message relay_ (a process that reads the
+outbox and publishes). The pattern guarantees that messages are sent if and only if the
+transaction commits. The relay has two known implementations, _Polling publisher_ and
+_Transaction log tailing_; because it "may publish a message more than once", consumers must be
+idempotent. For the client we follow Anubhav, [_System Design Day 14: Polling — The Simplest
+Communication Pattern in Distributed Systems_](https://medium.com/@anubhav020909/system-design-day-14-polling-the-simplest-communication-pattern-in-distributed-systems-ebd78057e9eb)
+(Medium, 29/12/2025): fixed-interval polling is simple and plain HTTP, and it fits infrequent
+updates, no strict real-time need and moderate scale. How each pattern appears in the code is in
+5.9 to 5.11. The smaller implementation decisions (D1 to D9), each with the options considered, are
+recorded in [`decisions/notification.md`](decisions/notification.md).
+
+The Match context publishes domain events; this context only listens to them. A Biome lint rule
+keeps the contexts apart: the Notification context may import only the shared event types (see the
+`noRestrictedImports` overrides in [`biome.json`](../biome.json#L98)).
+
+**Accepted costs.**
+
+- Delivery is **eventually consistent**: a notification appears after the next relay cycle (about
+  1 s) and the next client poll (up to 5 s).
+- Duplicates are possible at the relay, so consumers and senders must be idempotent.
+- Polling creates constant (small) traffic, one request per open tab every 5 s.
+- The handlers run in the request of the match: if one fails, the move fails.
+
+**Open points.**
+
+- Retention of old notifications and a limit of the table size.
+- When to add the `EMAIL` channel, and a backoff policy for it.
+- When to replace polling by SSE or WebSocket.
+- Several relays: cursor lookback ([D9](decisions/notification.md)).
+
+**Effect on the diagrams.**
+
+| Decision                                                                              | Where it appears                                        |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `Notification`, `Delivery`, `NotificationType`, `DeliveryChannel`, `DeliveryStatus`   | `DomainModel.drawio` (package Notification)             |
+| Notification Service (handlers, repository / outbox, message relay, `DeliverySender`) | `ComponentDiagram.drawio`                               |
+| Match → events → Notification handlers → outbox → relay                               | `ComponentDiagram.drawio`                               |
+| Web client → `GET /api/notifications`, `POST /api/notifications/:id/read`             | `ComponentDiagram.drawio` (Notifications API interface) |
+
+The old arrows Match → Notification Interface and Social → Notification Interface were kept but
+rerouted; the external Notification Interface is reused (future `EmailSender`). The PDFs were
+exported again from the `.drawio` sources for iteration 2.
+
+**Implementation status: implemented (iteration 2).**
 
 ---
 
@@ -1416,6 +1642,210 @@ _Alternatives:_
 - **Answer classes with behaviour.** An answer cannot measure itself without the question's data
   (see the deviations above).
 
+### 5.9 Telling the player without tying delivery to the match transaction — Transactional Outbox with Polling Publisher
+
+#### Problem in context
+
+When a turn passes, the player whose turn it is must be notified. The notification may only exist
+if the match change was saved (else the player is told about something that did not happen), and a
+saved match change must not lose its notification. A call to an external system inside the
+transaction cannot be rolled back, and a call after the commit can be lost if the process dies.
+Writing to the database and to a channel are two writes with no common transaction (a _dual
+write_).
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** _Transactional Outbox_ (Richardson,
+[microservices.io](https://microservices.io/patterns/data/transactional-outbox.html)): the message
+is stored in a table of the same database, in the same transaction as the state change; a _Message
+relay_ later reads the table and publishes. We use the _Polling publisher_ variant of the relay:
+a job that queries the table at an interval. It needs no new infrastructure, unlike _transaction
+log tailing_.
+
+**Mapping to the implementation.**
+
+| Pattern role      | Concrete implementation                                                                                                                                                                                                                                                                                                                                                                    | Explanation                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Sender            | [`notifyOnTurnPassed`](../apps/api/src/application/notification/notify-on-turn-passed.ts#L5), [`notifyOnMatchCompleted`](../apps/api/src/application/notification/notify-on-match-completed.ts#L5), [`notifyOnMatchExpired`](../apps/api/src/application/notification/notify-on-match-expired.ts#L8), via [`NotificationRecorder`](../apps/api/src/application/notification/notify.ts#L17) | Handlers run in the match transaction and write the Notification and its `PENDING` Deliveries.  |
+| Message outbox    | Table `notification_delivery`, rows with status `PENDING` ([schema](../apps/api/src/infrastructure/persistence/schemas/notification.schema.ts#L7)); a partial index serves the relay query                                                                                                                                                                                                 | The outbox is part of the model: a `Delivery` is a message with state and attempt count.        |
+| Message relay     | [`RelayPendingDeliveries`](../apps/api/src/application/notification/relay-pending-deliveries.ts#L18)                                                                                                                                                                                                                                                                                       | One cycle: claim a batch, one attempt each, record the result, in one transaction.              |
+| Polling publisher | [`startNotificationRelayJob`](../apps/api/src/jobs/notification-relay-job.ts#L12), started in [`main.ts`](../apps/api/src/main.ts#L51); `claimPendingDeliveries` uses `FOR UPDATE SKIP LOCKED`                                                                                                                                                                                             | Interval `NOTIFICATION_RELAY_INTERVAL_MS` (1000); a `running` flag prevents overlapping cycles. |
+| Retry policy      | `Delivery.recordFailure(error, at, maxAttempts)`                                                                                                                                                                                                                                                                                                                                           | Fixed interval: one attempt per cycle; after 5 attempts the delivery is `FAILED`.               |
+
+**Illustration:** behaviour. The match move and the outbox rows are one commit; the relay is a
+second, independent transaction.
+
+```mermaid
+sequenceDiagram
+  participant UC as :AnswerQuestion
+  participant D as :InProcessEventDispatcher
+  participant H as :notifyOnTurnPassed
+  participant R as :NotificationRepository
+  participant J as :RelayJob
+  participant S as :InAppSender
+  critical transaction of the match move
+    UC->>+D: dispatch([TurnPassed])
+    D->>+H: handle(TurnPassed)
+    H->>+R: addIfAbsent(Notification + Delivery PENDING)
+    R-->>-H: true
+    H-->>-D: done
+    D-->>-UC: done
+  end
+  loop every NOTIFICATION_RELAY_INTERVAL_MS
+    critical transaction of one relay cycle
+      J->>+R: claimPendingDeliveries(batch) FOR UPDATE SKIP LOCKED
+      R-->>-J: deliveries
+      J->>S: send(idempotencyKey = Delivery.id)
+      J->>R: save(delivery SENT or attempts+1)
+    end
+  end
+```
+
+#### Consequences and alternatives
+
+- **+** A notification exists if and only if the match change was committed, without a
+  distributed transaction.
+- **+** A failing or slow channel never fails a player's move; the relay retries.
+- **+** One path for every channel, including the in-app one.
+- **−** Eventual consistency: a delay of one relay cycle (about 1 s) before the notification is
+  visible.
+- **−** At-least-once: the relay may send a message twice, so senders must use the idempotency key
+  (the `Delivery.id`).
+- **−** The relay runs in the same process as the API; with several instances, `SKIP LOCKED`
+  prevents double sends but not the cursor race of [D9](decisions/notification.md).
+
+_Alternatives:_ _transaction log tailing_ (no polling delay, but needs CDC tooling and
+infrastructure); sending from the handler (simple, but not atomic); a message broker (alternative C in 4.3).
+
+### 5.10 A repeated event must not duplicate a notification nor abort the match — Idempotent Consumer
+
+#### Problem in context
+
+The dispatcher and the relay deliver at least once, so a handler can see the same `eventId` again.
+The first design checked "does a notification exist for this event and recipient" and relied on a
+unique constraint as backstop. Under concurrency both checks pass, the second insert violates the
+constraint, and since the handler runs inside the match transaction, the failure would roll back
+the **match move** because of a duplicate notification.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** [_Idempotent Consumer_](https://microservices.io/patterns/communication-style/idempotent-consumer.html) (Richardson, _Microservices Patterns_): the
+consumer records the identity of the messages it handled and ignores a repeated one. The identity
+is `(eventId, recipientId)`, since one event notifies two players. The decision is left to the
+database with `INSERT ... ON CONFLICT (event_id, recipient_id) DO NOTHING`, which is atomic and
+does not abort the PostgreSQL transaction.
+
+**Mapping to the implementation.**
+
+| Pattern role      | Concrete implementation                                                                                                                                                                                                             | Explanation                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Message identity  | `eventId` of [`DomainEvent`](../apps/api/src/domain/shared/events/domain-event.ts#L8) plus `recipientId`                                                                                                                            | Stored on the `Notification`.                                                                     |
+| Duplicate guard   | Unique `notification_event_recipient_unique` in the [schema](../apps/api/src/infrastructure/persistence/schemas/notification.schema.ts#L7)                                                                                          | The database is the single judge, so concurrent requests are safe.                                |
+| Insert if absent  | [`NotificationRepository.addIfAbsent`](../apps/api/src/domain/notification/repositories.ts#L21) and its [MikroORM implementation](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-notification.repository.ts#L16) | Inserts the Deliveries only if the Notification row was inserted; returns `false` on a duplicate. |
+| Consumer          | [`NotificationRecorder.record`](../apps/api/src/application/notification/notify.ts#L23)                                                                                                                                             | Ignores the result: a duplicate is a normal outcome, not an error.                                |
+| Idempotent sender | `DeliveryRequest.idempotencyKey` = `Delivery.id`                                                                                                                                                                                    | Same idea on the output side: a repeated key is the same delivery.                                |
+
+**Illustration:** behaviour. When the same event is handled twice (for example, after a retry),
+only one notification is saved.
+
+```mermaid
+sequenceDiagram
+  participant H as :NotificationRecorder
+  participant R as :NotificationRepository
+  participant DB as PostgreSQL
+  H->>+R: addIfAbsent(Notification for eventId E, recipient P)
+  R->>+DB: INSERT ... ON CONFLICT (event_id, recipient_id) DO NOTHING
+  DB-->>-R: 1 row
+  R-->>-H: true (Deliveries inserted)
+  H->>+R: addIfAbsent(same eventId E, recipient P)
+  R->>+DB: INSERT ... ON CONFLICT (event_id, recipient_id) DO NOTHING
+  DB-->>-R: 0 rows
+  R-->>-H: false (nothing else inserted)
+```
+
+#### Consequences and alternatives
+
+- **+** A duplicate never aborts the match transaction and needs no help from the dispatcher.
+- **+** No separate table of processed ids: the notification itself is the record.
+- **−** Plain SQL beside the Unit of Work for one method; the in-memory repository used in the
+  tests must imitate the behaviour (a Postgres integration test covers the real one).
+- **−** The key is one per recipient and event, so an event cannot create two notifications of
+  different types for the same person.
+
+_Alternatives:_ a check in code plus the constraint (race, see above); a _savepoint per handler_ in
+the dispatcher, which the dispatcher does not do and would put a rule of the Notification context
+into the Match infrastructure (option B in [D5](decisions/notification.md#d5-idempotency)).
+
+### 5.11 One consistency unit for a notification and its deliveries — Aggregate and Repository
+
+#### Problem in context
+
+A notification and its deliveries must change together: the relay records the outcome of a
+delivery and the visible time of the notification in one step, and a notification is
+read at most once. The rules (a delivery is final after `SENT` or `FAILED`, channels are unique,
+the first read time is kept) must not be spread over use cases.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** [_Aggregate_](https://martinfowler.com/bliki/DDD_Aggregate.html) (Evans) with `Notification` as the root and `Delivery` as an
+owned entity, and [_Repository_](https://martinfowler.com/eaaCatalog/repository.html) (Evans) as the port to load and save it. Outside code changes
+a delivery only through the root.
+
+**Mapping to the implementation.**
+
+| Pattern role    | Concrete implementation                                                                                                                                                                                                                      | Explanation                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Aggregate root  | [`Notification`](../apps/api/src/domain/notification/notification.ts#L21): `create`, `markRead`, `recordDeliverySuccess`, `recordDeliveryFailure`                                                                                            | Validates its invariants; `isVisibleInApp` and `visibleAt` derive visibility from the `IN_APP` delivery. |
+| Owned entity    | [`Delivery`](../apps/api/src/domain/notification/delivery.ts#L8): `PENDING`, `SENT`, `FAILED`                                                                                                                                                | `recordSuccess` and `recordFailure` reject a delivery that is not `PENDING`.                             |
+| Repository port | [`NotificationRepository`](../apps/api/src/domain/notification/repositories.ts#L21)                                                                                                                                                          | Named in domain terms: `addIfAbsent`, `listForRecipient`, `claimPendingDeliveries`.                      |
+| Adapter         | [`MikroOrmNotificationRepository`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-notification.repository.ts#L16) with the [`EntitySchema`](../apps/api/src/infrastructure/persistence/schemas/notification.schema.ts#L7) | The domain classes have no ORM decorators.                                                               |
+| Identity        | Other contexts are referenced by ID only (`recipientId`, `matchId`)                                                                                                                                                                          | No association to `Match` or `Player`, so the Notification context stays independent.                    |
+
+**Illustration:** structure.
+
+```mermaid
+classDiagram
+  direction LR
+  class Notification {
+    <<aggregate root>>
+    +create(id, input, createdAt)$
+    +markRead(at)
+    +recordDeliverySuccess(deliveryId, at)
+    +recordDeliveryFailure(deliveryId, error, at, maxAttempts)
+    +isVisibleInApp() bool
+  }
+  class Delivery {
+    +channel
+    +status
+    +attempts
+  }
+  class NotificationRepository {
+    <<interface>>
+    +addIfAbsent(notification) bool
+    +save(notification)
+    +listForRecipient(recipientId, options)
+    +claimPendingDeliveries(limit)
+  }
+  class MikroOrmNotificationRepository
+  Notification *-- "1..*" Delivery : deliveries
+  NotificationRepository ..> Notification : loads and saves
+  NotificationRepository <|.. MikroOrmNotificationRepository
+```
+
+#### Consequences and alternatives
+
+- **+** The state rules of a delivery are tested without a database.
+- **+** The repository hides `FOR UPDATE SKIP LOCKED` and the cursor query from the use cases.
+- **−** The rule "visible in the bell" is written twice: in `Notification.isVisibleInApp` and as a
+  filter (`VISIBLE`) in the repository. This is the same smell as 5.1 and 6.1; a _Specification_
+  (as in 5.1) would fix it.
+- **−** The repository needs raw SQL for two methods, so the in-memory repository of the tests can
+  drift from the real one.
+
+_Alternatives:_ `Delivery` as an aggregate of its own (the relay would not be able to update the
+visible time of the notification in the same step); one table with the channel state in JSON (no
+queries for the relay).
+
 ## 6. Existing code smells and possible refactorings
 
 ### 6.1 Duplicated Code — selection rules in the repository adapters
@@ -1834,18 +2264,26 @@ would rebuild the state from the status column _and_ the extra columns.
 
 ## Deliverables Iteration 4
 
-| Artifact                         | Location                       |
-| -------------------------------- | ------------------------------ |
-| This design document             | `docs/design.md`               |
-| Domain model (UML class diagram) | `docs/DomainModel.pdf`         |
-| Domain model (draw.io XML)       | `docs/DomainModel.drawio`      |
-| Component diagram (draw.io XML)  | `docs/ComponentDiagram.drawio` |
-| Component diagram (PDF)          | `docs/ComponentDiagram.pdf`    |
+| Artifact                         | Location                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| This design document             | `docs/design.md`                                                          |
+| Domain model (UML class diagram) | `docs/DomainModel.pdf`                                                    |
+| Domain model (draw.io XML)       | `docs/DomainModel.drawio`                                                 |
+| Component diagram (draw.io XML)  | `docs/ComponentDiagram.drawio`                                            |
+| Component diagram (PDF)          | `docs/ComponentDiagram.pdf`                                               |
+| Event contract (authoritative)   | `apps/api/src/domain/shared/events/`; subscriber side in `docs/events.md` |
+| Notification decisions (D1–D9)   | `docs/decisions/notification.md`                                          |
 
 The code smells refactored in this iteration are in section 6 (6.1, 6.3–6.7); the Temporary Field
 in `Match` (6.8) is still open. The new patterns are the Decorator (5.5) and the Template Method in
 the badge conditions (5.6), as well as the Strategy for question types (5.7) and the answers as
-Value Objects (5.8). Multiple languages are described in 2.2.
+Value Objects (5.8). Multiple languages are described in 2.2. The in-app notifications are change
+scenario 4.3, with the patterns in 5.9 to 5.11.
+
+### References
+
+- Transactional Outbox, microservices.io: https://microservices.io/patterns/data/transactional-outbox.html
+- Anubhav, "System Design Day 14: Polling — The Simplest Communication Pattern in Distributed Systems", Medium, 29/12/2025: https://medium.com/@anubhav020909/system-design-day-14-polling-the-simplest-communication-pattern-in-distributed-systems-ebd78057e9eb
 
 ## Deliverables Iteration 0
 

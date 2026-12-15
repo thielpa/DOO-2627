@@ -14,7 +14,7 @@ export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
   async forPlayerOn(playerId: string, validOn: string): Promise<DailyQuest[]> {
     const records = await this.em.find(DailyQuestRecord, {
       playerId,
-      validOn: dateFromUtcDay(validOn),
+      validOn: checkedUtcDay(validOn),
     });
     return records.map(toDomain);
   }
@@ -34,7 +34,7 @@ export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
       Object.assign(new DailyQuestRecord(), {
         id: quest.id,
         playerId,
-        validOn: dateFromUtcDay(validOn),
+        validOn: checkedUtcDay(validOn),
         questType: quest.questType,
       }),
     );
@@ -42,11 +42,10 @@ export class MikroOrmDailyQuestRepository implements DailyQuestRepository {
   }
 }
 
-function dateFromUtcDay(validOn: string): Date {
-  return UtcDay.fromString(validOn).toDate();
+function checkedUtcDay(validOn: string): string {
+  return UtcDay.fromString(validOn).toString();
 }
 
 function toDomain(record: DailyQuestRecord): DailyQuest {
-  const validOn = UtcDay.fromInstant(record.validOn).toString();
-  return DailyQuest.create(record.id, record.questType, validOn);
+  return DailyQuest.create(record.id, record.questType, record.validOn);
 }

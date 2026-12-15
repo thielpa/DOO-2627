@@ -222,6 +222,21 @@ describe("Match", () => {
     expect(match.visibleOpponentScore("bob")).toBe(QUESTIONS_PER_ROUND);
   });
 
+  it("hides the opponent's results from the chooser until the opponent finished the round", () => {
+    const match = newMatch();
+    match.chooseCategory("alice", "food", questionsOf(1), start);
+    answerAll(match, "alice", true);
+    const round = match.rounds[0];
+    if (!round) throw new Error("no round");
+
+    expect(match.visibleOpponentCorrectCount(round, "alice")).toBeNull();
+    showAndAnswer(match, "bob", true);
+    expect(match.visibleOpponentCorrectCount(round, "alice")).toBeNull();
+
+    answerAll(match, "bob", true);
+    expect(match.visibleOpponentCorrectCount(round, "alice")).toBe(QUESTIONS_PER_ROUND);
+  });
+
   it("does not allow answering before the category is chosen", () => {
     expect(() => newMatch().answer("alice", question("r1q1"), OK, start)).toThrow(DomainError);
   });

@@ -50,19 +50,10 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
   });
 
   async function createPlayers() {
-    const pairId = crypto.randomUUID();
-    const challenger = Player.create(
-      crypto.randomUUID(),
-      `integration-alice-${pairId}`,
-      "unused-hash",
-      "DE",
-    );
-    const challenged = Player.create(
-      crypto.randomUUID(),
-      `integration-bob-${pairId}`,
-      "unused-hash",
-      "DE",
-    );
+    // Short enough for a username, unique enough for repeated runs against the same database.
+    const pairId = crypto.randomUUID().slice(0, 18);
+    const challenger = Player.create(crypto.randomUUID(), `alice-${pairId}`, "unused-hash", "DE");
+    const challenged = Player.create(crypto.randomUUID(), `bob-${pairId}`, "unused-hash", "DE");
     await players.save(challenger);
     await players.save(challenged);
     return { challenger, challenged };
