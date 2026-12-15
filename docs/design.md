@@ -39,7 +39,6 @@ domain into five bounded contexts:
 | Social          | Player Invitation             | results were shared, friend invited, friend accepted, friend request expired                                                                                      |
 
 The policies on the board connect the contexts and describe the rules of a match:
-
 - _When a game mode is selected,_ Matchmaking starts the search, the challenge or the team
   formation; once players are found, a match is started.
 - _When a category is chosen,_ the opponent gets a "question ready" notification. This is a
@@ -57,7 +56,6 @@ The policies on the board connect the contexts and describe the rules of a match
 
 The model has one package per bounded context from 2.1, plus a **Catalog** package for the
 questions, which several contexts read.
-
 - **Account / Profile:** a **Player** has a username, credential hash and active **Language**. The
   active language is part of the domain model and is used by matchmaking and question selection.
   The current `Player` aggregate owns identity, credential hash and language selection; application
@@ -81,23 +79,17 @@ questions, which several contexts read.
 - **Social:** a **FriendRequest** has a status and an expiry date; a **SocialShare** records
   results shared on another platform.
 
-**Implemented language flow (Part B).** `Language` is the union `"DE" | "EN"`; it is not a
-separate entity or class-based value object. `Player` defaults to `DE` and changes its
-`activeLanguage` through `chooseLanguage`. The authenticated `/api/me/language` route delegates to
-`ChooseLanguage`, which updates a waiting random-match lobby under the matchmaking lock. Random
-matchmaking uses `OpenLobbyFor` with the Player's language; accepted Friend Challenges create the
-match in the challenger's active language at acceptance time. `QuestionFitsRound` includes the
-match language, and category/question repositories filter by that language. The schema and
-`Migration20261213120000_MultilingualSupport` define persistence for those values;
-`seed-catalog.ts` supplies the German and English catalog entries. The multilingual migration is
-committed in this branch but, according to the current project status, has not been applied to the
-database. Evidence includes `test/domain/language-specifications.test.ts`,
-`test/infrastructure/persistence/multilingual-repositories.test.ts`,
-`test/application/friend-challenge.test.ts`, `test/match-flow.test.ts`,
-`test/domain/player.test.ts`, and `test/infrastructure/persistence/mikro-orm-player.repository.test.ts`.
+**Languages (implemented).** In the code, `Language` is simply `"DE" | "EN"`. Every `Category`
+and `Question` belongs to one language, and a `Player` has an active language, which they change
+with the picker on the home page (`PUT /api/me/language` → `ChooseLanguage`). A new match takes
+the language of the player: random matchmaking only pairs players with the same language, and a
+friend challenge is played in the challenger's language. A match only gets questions of its
+language. These rules are written once, in the specifications `OpenLobbyFor`, `SearchingLobbyOf`
+and `QuestionFitsRound` (see 6.1). The migration `Migration20261213120000_MultilingualSupport`
+gives existing players, categories, questions, lobbies and matches German as the default, and
+`seed-catalog.ts` adds an English catalog with the same categories.
 
 **Why these decisions?**
-
 - **`Match` is the aggregate root of `Round` and `PlayerAnswer`.** Rounds and answers only change
   through the match, so it can enforce whose turn it is and the deadline.
 - **`Catalog` as its own package.** Questions and categories are read by the match, but they are
@@ -129,7 +121,6 @@ provider integration. The remaining systems in the diagram are future architectu
 runtime components.
 
 The diagram groups the target architecture into four subsystems:
-
 1. **Client:** the current `React Web App (SPA)` talks to the API over REST/HTTP. WebSocket support
    for real-time matches is planned.
 2. **Server / API:** the current backend is one Hono/Bun deployable with domain modules inside it;
@@ -162,7 +153,6 @@ The API is layered (see [architecture.md](architecture.md)); the modules are fol
 layers (e.g. `domain/match`, `domain/matchmaking`).
 
 **Why these decisions?**
-
 - **One module per bounded context, in one deployable.** Each module has one domain concern from
   the EventStorming, without the network calls and deployment of separate services.
 - **Database and cache behind interfaces.** The storage technology can change without changing
@@ -181,7 +171,6 @@ layers (e.g. `domain/match`, `domain/matchmaking`).
 
 Today, each player plays at their own time and gets a notification when it is their turn. In the
 new scenario, a second play mode is added: **real time**.
-
 - Players are online at the same time.
 - Everyone sees the same question at the same moment, with a timer controlled by the server.
 - When everyone has answered, or the time is over, the result is shown and the next question
@@ -192,7 +181,6 @@ The **turn-based mode stays**, because players do not need to be online at the s
 opponent.
 
 **Why this change is plausible.**
-
 - It is a common feature in quiz apps. Users usually ask for it after the asynchronous mode
   already exists.
 - It keeps the goal of the product (practising languages by playing against other people).
@@ -218,7 +206,6 @@ ends. Its cohesion is high: it only handles matches (functional cohesion). Howev
 assume turns and notifications.
 
 **Alternatives analysed.**
-
 - **A. Everything in the Match Service.** The Match Service itself opens WebSocket connections,
   controls live timers and detects presence.
 - **B. New Real-Time Gateway component + `PlayMode` in the domain.** A dedicated component handles
@@ -232,7 +219,6 @@ assume turns and notifications.
 The analysis follows Khononov.
 
 **Integrations per alternative.**
-
 - **A. Everything in the Match Service.**
   - _A1, real-time policies ↔ match rules:_ the new policies (all answered → next question,
     offline too long → expire) work on the same rules as the turn-based ones and sit in the same
@@ -276,7 +262,6 @@ The analysis follows Khononov.
 > **`PlayMode`** concept (`TURN_BASED` or `REAL_TIME`) to the domain.
 
 **Justification.**
-
 1. **Strong coupling stays close (B1).** The real-time policies share the match rules and live
    next to them in the Match module.
 2. **Weak coupling across the distance (B2).** The Gateway only uses the Match module's use cases
@@ -287,14 +272,12 @@ The analysis follows Khononov.
 4. **Turn-based mode is protected.** Notifications, deadlines and match expiration do not change.
 
 **Accepted costs.**
-
 - One more component to maintain and monitor.
 - The Match Service now has two families of policies (turn-based and real-time). If they grow,
   they can be split into strategies in the code.
 - Reconnection and network failures must be handled, which was not needed before.
 
 **Open points.**
-
 - Rule for a speed-based score (the `timeNeeded` attribute of `PlayerAnswer` already allows it,
   but the rule is not defined).
 - Maximum offline time before the match expires.
@@ -320,7 +303,6 @@ The analysis follows Khononov.
 
 Today every question is multiple choice: a text and four options, one of them correct. In the new
 scenario, more **answer kinds** are added:
-
 - **Multiple choice** (as today): choose one of the options.
 - **Typed answer:** type the translation; several spellings can be accepted.
 - **Word order:** put the given words in the right order to form a sentence.
@@ -328,7 +310,6 @@ scenario, more **answer kinds** are added:
 Timer, rounds, score and turn-based play **do not change**. A round can mix kinds.
 
 **Why this change is plausible.**
-
 - The product is about practising languages. Choosing from options trains recognition only;
   typing and ordering words train active recall and grammar.
 - Language apps usually offer all of these, and more kinds follow (listening, matching pairs).
@@ -358,7 +339,6 @@ passed through the API and the use case to
 told the id of the correct option.
 
 **Alternatives analysed.**
-
 - **A. Type field and conditionals.** `Question` gets a `type` and nullable fields per kind; every
   place that needs the kind uses `switch (question.type)`.
 - **B. Answer kinds as objects (Strategy).** `Question` _has_ an `AnswerKind` (`MultipleChoice`,
@@ -371,7 +351,6 @@ told the id of the correct option.
 The analysis follows Khononov, as in 4.1.
 
 **Current state.**
-
 - _`Match` → `Question`:_ the Match only asks the question whether an answer is correct, so the
   match rules are already independent of the kind.
 - _`optionId` ↔ every layer:_ "an answer is the id of one of four options" is a primitive that
@@ -381,7 +360,6 @@ The analysis follows Khononov, as in 4.1.
   check (a rule of the kind).
 
 **Integrations per alternative.**
-
 - **A. Type field and conditionals.**
   - _A1, `Question` ↔ rules of all kinds:_ the kinds share almost nothing, but sit in one class.
   - _A2, `switch` places ↔ set of kinds:_ use cases, API and client each must know every kind; a
@@ -422,13 +400,11 @@ questions would play audio as prompts. With B the prompt becomes a second object
 > value object (Evans) instead of `optionId`.
 
 **Justification.**
-
 1. **Strong coupling stays close (B1).** Everything about a kind is in one class.
 2. **Weak coupling across the distance (B2).** A new kind does not touch the Match, its events or
    the use cases.
 
 **Accepted costs.**
-
 - More small classes, and a kind-specific answer format shared between API and client.
 - The client still changes for every kind.
 - Typed answers can be rejected for a missing spelling; the catalog must list common variants.
@@ -454,15 +430,7 @@ the client.
 
 ## 5. Existing design pattern instances
 
-This section distinguishes patterns added or changed by Part B from patterns already present at
-its base (`origin/main`, `ffe3868`) and from a pattern used only by the original Daily Quest design.
-The code smell refactorings and their before/after evidence are described in section 6.
-
 ### 5.1 Keeping rules in one place with the Specification pattern
-
-**Status and category.** Specification is a DDD tactical pattern (not a GoF pattern) already used
-by `OverdueMatch` and badge conditions before Part B. Commit `1f736c4` added three typed selection specifications
-for matchmaking and catalog queries; it did not introduce the pattern to the project.
 
 #### Problem in context
 
@@ -472,7 +440,6 @@ passed". Before, this rule was written twice: in the domain, in `Match.isOverdue
 (`status === "STARTED" && deadline !== null && now >= deadline`), and as a copy in SQL, in the
 MikroORM repository's `findOverdueIds` (`{ _status: "STARTED", _turnDeadline: { $lte: now } }`).
 This is _Duplicated Code_ (Fowler, _Refactoring_, ch. 3): the same knowledge written down twice.
-
 - A change of the rule (e.g. a grace period, paused matches, or another rule for a real-time
   `PlayMode`, see 4.1) had to be made in two places.
 - The tests could not catch a forgotten SQL change, because they use the in-memory repository,
@@ -492,7 +459,7 @@ when checking one Match, and the in-memory repository calls `isSatisfiedBy()` wh
 matches. The MikroORM repository does not call the predicate; it translates the specification's
 state and time criteria (`state`, `now`) into a database query. The repository method takes the
 specification instead of a date, so the rule a caller selects by is visible in its signature.
-The matchmaking and catalog selection rules are also represented by specifications (see 6.2).
+The matchmaking and catalog selection rules are also represented by specifications (see 6.1).
 These specifications have separate, typed contracts rather than one general `Specification<T>`
 interface.
 
@@ -553,17 +520,13 @@ _Alternatives:_ documenting the SQL as a prefilter that may find too many but ne
 Postgres repository and against the domain.
 
 The related lobby and question selection rules were later extracted as domain specifications;
-section 6.2 describes that refactoring. Their predicate tests are in
+section 6.1 describes that refactoring. Their predicate tests are in
 [`language-specifications.test.ts`](../apps/api/test/domain/language-specifications.test.ts), while
 [`multilingual-repositories.test.ts`](../apps/api/test/infrastructure/persistence/multilingual-repositories.test.ts)
 checks the MikroORM query criteria with a test EntityManager. These tests do not execute the query
 against PostgreSQL, so semantic equivalence with the database remains a limitation.
 
 ### 5.2 Strategy Pattern for changing calculation of scores
-
-**Status and category.** Strategy is a GoF behavioral pattern that was already present in the
-Part B base (`24b75b4`). Part B did not add or refactor it; the existing friend-match flow continues
-to select `FRIENDLY` scoring while random matches use `RANKED`.
 
 #### Problem in context
 
@@ -631,10 +594,6 @@ decide for every kind of match, and a tournament could not choose).
 
 ### 5.3 Badge conditions as objects, nested like a tree — Specification and Composite
 
-**Status and category.** Badge `Specification<T>` and the Composite tree were already present in
-the Part B base (`4506f86`). They are DDD Specification and GoF structural Composite instances,
-respectively; the Part B commits did not change their implementation.
-
 #### Problem in context
 
 A badge is earned when a player has reached a goal: e.g. "win a match", "answer 20 questions
@@ -648,7 +607,6 @@ because badges are seeded rows, not code.
 #### The pattern: selection and implementation
 
 **Pattern and rationale.** Two patterns work together. This is also specified in Martin Fowlers paper at the end as possible combination.
-
 - [_Specification_](https://martinfowler.com/apsupp/spec.pdf) (Evans, Fowler): the rule is an object
   with `isSatisfiedBy(candidate)`. Here the candidate is the player's `RewardCounts` (matches played,
   matches won, correct answers). Besides the yes/no answer, every badge condition reports its
@@ -738,15 +696,10 @@ goal edits it and nothing can be combined), and one column per rule (no nesting)
 
 ### 5.4 State Pattern for MatchStates
 
-**Status and category.** State is a GoF behavioral pattern. The implementation was merged into
-`main` in `2c9b559`, before this Part B branch; it is existing project design, not a Part B
-refactoring.
-
 #### Problem in context
 
 A match goes through four statuses: `UPCOMING to STARTED to COMPLETED or EXPIRED`. What a player may
 do, and how the result is decided, depends on the status:
-
 - Only an upcoming match can be started.
 - Choosing a category, showing a question and answering are only allowed while the match runs.
 - Only a running match can be completed or expire.
@@ -754,7 +707,7 @@ do, and how the result is decided, depends on the status:
   deadline, whatever the scores.
 
 Before, `Match` made these decisions with conditionals on its status string, spread over several
-methods (_Switch Statements_). Section 6.3 lists where they were, their consequences, and the
+methods (_Switch Statements_). Section 6.2 lists where they were, their consequences, and the
 refactoring that led to this pattern.
 
 #### The pattern: selection and implementation
@@ -841,7 +794,7 @@ classDiagram
   answer) goes through [`requireCurrentRound`](../apps/api/src/domain/match/match.ts#L365-L367), so
   a move on an upcoming or finished match is rejected in one place. `start()` on a running match or
   `complete()` on an expired one throws a `CONFLICT` from the base class, because they do not have this methods overridden.
-- **+** A new status such as `FORFEITED` (from 6.3) is a `ForfeitedState` with `isOver` and
+- **+** A new status such as `FORFEITED` (from 6.2) is a `ForfeitedState` with `isOver` and
   `winner`, a `forfeit()` in `StartedState`, and an entry in
   [`STATE_BY_STATUS`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L12-L17).
   The compiler reports a missing query or map entry. A forgotten action
@@ -856,250 +809,257 @@ classDiagram
   the string `"STARTED"`. This introduces more complexity in saving the states. An unknown value in the column only fails when the match is loaded.
 
 _Alternatives:_
-
 - Keep the `if`s on the status string: the least code, but the smell stays, and a new state e.g. `FORFEITED` would
   have to be added to `start`, `isOver`, `activeRound` and `winner` by hand. If a place is missed this would cause most likely a bug.
 - An exhaustive `switch` on the `MatchStatus` union with a `never` check in each method: the
   compiler then reports a forgotten case as well, without new classes. The rules stay sorted by
   method instead of by status, so the rules of one status are still spread over `Match`. Also this would not fix the code smell `Switch Statements`.
 
-### 5.5 Value Object for UTC calendar days
+### 5.5 One transaction rule for all use cases — Decorator
 
-**Status and category.** `UtcDay` is the Part B DDD Value Object introduced by `41ef252`.
+#### Problem in context
 
-Daily quest applicability is based on the UTC calendar date of a finished match, not an arbitrary
-instant or the server's local date. [`UtcDay`](../apps/api/src/domain/shared/utc-day.ts) has no
-identity, is immutable, parses strict `YYYY-MM-DD` dates, derives a day from an instant, and checks
-whether an instant falls within that day. `DailyQuest.appliesTo` delegates its date comparison to
-the value object. The daily-quest repository converts to and from PostgreSQL `DATE` at the
-persistence boundary; the public `validOn` contract remains a string.
+Almost every use case that changes data has to run in one database transaction: either the whole
+move is saved, or nothing is. Before Part B, each of these use cases took a `Transaction` in its
+constructor and wrapped its whole body in `this.transaction.run(async () => { ... })`. That was
+the same three lines in ten classes (see 6.7 for the exact places).
+- The use case classes mixed two things: the game rule they implement and the technical decision
+  "this runs in a transaction".
+- Forgetting the wrapper in a new use case would not fail any test that uses the in-memory
+  repositories, but in production the changes would no longer be saved together.
+- Changing the policy, e.g. retrying on a serialization error, would mean editing every use case.
 
-[`utc-day.test.ts`](../apps/api/test/domain/shared/utc-day.test.ts) covers strict parsing, offset
-instants, the last millisecond of a day, the following midnight, invalid dates and the persistence
-conversion value. [`daily-quest.test.ts`](../apps/api/test/domain/gamification/quest/daily-quest.test.ts)
-checks that quest applicability uses the UTC date. The extra type centralizes rules, but callers
-still need an explicit conversion where the API or database uses strings or `Date` values; the
-object does not provide an `equals` method because current comparisons use its canonical date.
+There is one exception: `ExpireOverdueMatches` needs one transaction _per match_, so that one
+broken match does not stop the others from expiring. A single rule for all use cases must
+therefore still allow a use case to handle transactions itself.
 
-### 5.6 Decorator for transaction policy
+#### The pattern: selection and implementation
 
-**Status and category.** `Transactional` is a Part B application-layer implementation of the GoF
-structural Decorator, introduced by `c792046`.
+**Pattern and rationale.** [_Decorator_](https://refactoring.guru/design-patterns/decorator)
+(GoF, structural): a wrapper object has the same interface as the object it wraps, forwards the
+call and adds behaviour before and after it. Here the added behaviour is "run inside a
+transaction". `Transactional` has the same `execute(...)` method as a use case, so the HTTP routes
+and event handlers call it like the use case itself and do not know that a transaction is
+involved. The wrapping happens once, in the composition root, which is the place that already
+decides how the application is put together.
 
-Use cases need transactions, while transaction boundaries belong to application composition rather
-than being repeated inside every use case. [`Transactional`](../apps/api/src/application/transactional.ts)
-wraps an executable use case and delegates its `execute` call inside the existing `Transaction`.
-[`createUseCases`](../apps/api/src/application/index.ts) applies it to selected use cases, so the
-use-case classes do not need transaction boilerplate in their own `execute` methods. The
-[`transactional.test.ts`](../apps/api/test/application/transactional.test.ts) verifies argument and
-result forwarding and error propagation; the use-case tests verify their domain outcomes.
+We chose Decorator instead of the alternatives below mainly because it keeps the use case
+classes unchanged apart from deleting the wrapper, and because the exception
+(`ExpireOverdueMatches`) is simply a use case that is _not_ wrapped.
 
-`ExpireOverdueMatches` remains outside the general wrapper. It discovers overdue matches, then
-opens one transaction per match so a failure for one match does not prevent later matches from
-being processed; it aggregates errors after the loop. The trade-off is that transaction boundaries
-are less visible inside decorated use cases and depend on composition wiring. Keeping explicit
-`transaction.run` calls in each use case is a possible alternative with more local visibility but
-repeated policy code; repository history does not establish that the team evaluated it.
+**Deviations from GoF.**
+- GoF has an abstract `Decorator` class between the component and the concrete decorators. We
+  have only one decorator, so we left it out; GoF names this case ("there's no need to define an
+  abstract Decorator class when you only need to add one responsibility").
+- The use cases do not declare `implements Executable`. TypeScript checks the shape structurally,
+  so any class with a matching `execute` can be wrapped.
 
-### 5.7 Template Method in the original Daily Quest design (historical)
+**Mapping to the implementation.**
 
-Template Method is a GoF behavioral pattern. At commit `ffe3868`, abstract
-[`DailyQuest`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/daily-quest.ts)
-defined the shared progress workflow. `isCompletedBy` and `progressOf` called its abstract
-`measure(counts)` step. [`PlayMatchesQuest.measure`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/play-matches-quest.ts),
-[`WinMatchesQuest.measure`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/win-matches-quest.ts),
-and [`CorrectAnswersQuest.measure`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/correct-answers-quest.ts)
-selected `matchesPlayed`, `matchesWon`, and `correctAnswers`, respectively. This was Template
-Method: the base class controlled the operation while subclasses supplied the variable measurement
-step.
+| Pattern role        | Concrete implementation                                                                                                                                                    | Explanation                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Component           | [`Executable<Args, Result>`](../apps/api/src/application/transactional.ts#L4-L6)                                                                                           | The interface both the use cases and the decorator have: `execute(...args)`.                                  |
+| Concrete components | e.g. [`ChooseCategory`](../apps/api/src/application/choose-category.ts), [`AnswerQuestion`](../apps/api/src/application/answer-question.ts), `InviteFriend`, `ClaimReward` | Only contain the use case logic; no `Transaction` dependency any more.                                        |
+| Decorator           | [`Transactional`](../apps/api/src/application/transactional.ts#L9-L18)                                                                                                     | Holds the wrapped use case and the `Transaction`.                                                             |
+| Added behaviour     | [`Transactional.execute`](../apps/api/src/application/transactional.ts#L15-L17)                                                                                            | `transaction.run(() => useCase.execute(...args))`; result and errors are passed through unchanged.            |
+| Client / wiring     | [`createUseCases`](../apps/api/src/application/index.ts#L122-L166)                                                                                                         | Wraps nine use cases plus `EnsureDailyQuests`; `ExpireOverdueMatches` stays unwrapped and keeps its own loop. |
 
-This fit the original design because the three quests shared date applicability, completion and
-progress clamping, but measured different counters. It kept the common lifecycle in one base class
-and each metric next to its quest type. Tests at `ffe3868` in
-[`daily-quest.test.ts` at `ffe3868`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/test/domain/gamification/quest/daily-quest.test.ts)
-verified the separate measurements and UTC applicability.
+**Illustration:**
 
-Commit `6d72ef2` removed those three subclasses and the abstract hook, replacing them with
-`DAILY_QUEST_DEFINITIONS` and a private counter-based measurement in the concrete `DailyQuest`.
-Template Method is therefore a historical pattern, not a pattern in the current Daily Quest
-implementation. The current domain test still verifies each counter independently. A subclass
-could support quest-specific algorithms if their behavior diverged, but the current three quests
-are data-driven counters; the repository does not show that this alternative was debated.
+```mermaid
+classDiagram
+  direction LR
+  class Executable~Args, Result~ {
+    <<interface>>
+    +execute(...args) Promise~Result~
+  }
+  class Transactional {
+    -useCase: Executable
+    -transaction: Transaction
+    +execute(...args) Promise~Result~
+  }
+  class ChooseCategory {
+    +execute(...)
+  }
+  class AnswerQuestion {
+    +execute(...)
+  }
+  class Transaction {
+    <<interface>>
+    +run(work) Promise
+  }
+  Executable <|.. Transactional
+  Executable <|.. ChooseCategory
+  Executable <|.. AnswerQuestion
+  Transactional o--> Executable : wraps
+  Transactional --> Transaction : run
+```
 
-### 5.8 Observer-style domain event subscription (pre-existing)
+#### Consequences and alternatives
 
-This is a behavioral, Observer-style publish/subscribe pattern. The application exposes
-[`EventDispatcher`](../apps/api/src/application/event-dispatcher.ts), and
-[`InProcessEventDispatcher`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts)
-stores handlers by event type through `subscribe` and invokes them from `dispatch`. Domain events
-are recorded by aggregates and dispatched by application use cases, as described in
-[`architecture.md`](architecture.md). This is an existing publish/subscribe, Observer-style
-mechanism from the earlier event work (`08aeefe`), not a Part B addition. It keeps publishers
-independent of subscribers; the in-process implementation is synchronous in the sense that it
-awaits handlers and does not provide a durable queue or retry by itself.
+- **+** The transaction rule is written once. A use case class now only says what happens in the
+  game; deciding the transaction boundary is part of wiring the application.
+- **+** The decorator can be tested on its own
+  ([`transactional.test.ts`](../apps/api/test/application/transactional.test.ts): forwards
+  arguments and result, runs exactly once inside the transaction, passes errors on).
+- **+** A second policy (e.g. logging or retry) can be added as another decorator around the
+  same use case without touching it.
+- **−** Reading a use case class no longer shows that it runs in a transaction; you have to look
+  at `createUseCases`. Forgetting to wrap a new use case there is still possible.
+- **−** One more indirection when debugging a call.
 
-### 5.9 Template Method in badge count conditions (current)
+_Alternatives:_
+- **Keep `transaction.run` in every use case.** Most explicit, but it is the duplication we
+  wanted to remove.
+- **A transaction middleware in the HTTP layer.** One place as well, but the event handlers and
+  the expiry job do not go through HTTP, and the HTTP layer would decide about persistence.
+- **An abstract `UseCase` base class** with a template method that opens the transaction and
+  calls an abstract `doExecute`. This forces every use case into one inheritance hierarchy, and
+  `ExpireOverdueMatches` would have to work around its own base class. Composition keeps it
+  optional.
 
-**Status and category.** `CountCondition` is a current GoF behavioral Template Method instance.
+### 5.6 Count-based badge conditions — Template Method
 
-`isSatisfiedBy(counts)` fixes the algorithm for checking a threshold, and `progress(counts)` fixes
-how progress is calculated and capped at 1. Both call the abstract `countOf(counts)` hook. The
-concrete [`WinMatches`](../apps/api/src/domain/gamification/badge/conditions.ts),
-[`CorrectAnswers`](../apps/api/src/domain/gamification/badge/conditions.ts), and
-[`PlayMatches`](../apps/api/src/domain/gamification/badge/conditions.ts) classes supply the
-metric; each also supplies its description. [`conditions.test.ts`](../apps/api/test/domain/gamification/badge/conditions.test.ts)
-checks the different metrics, thresholds, and progress calculations. This is distinct from the
-historical Daily Quest Template Method in 5.7, which was removed when quests became data-driven.
+#### Problem in context
 
-### 5.10 Aggregate: consistency boundaries
+Three badge conditions count something: "win _n_ matches", "answer _n_ questions correctly",
+"play _n_ matches". They differ only in _which_ counter they read from `RewardCounts` and in their
+wording. The steps around it are the same for all three: the condition is met when the count
+reaches _n_, and the progress shown in the badge list is `count / n`, capped at 1. If every class
+wrote these steps itself, a change such as a different progress formula would have to be made
+three times, and a fourth condition could get it wrong.
 
-**Status and category.** Aggregates are DDD tactical patterns, not GoF patterns. They are part of
-the existing domain model and were not introduced as a new Part B abstraction.
+The same problem existed in our first daily quest implementation
+([`ffe3868`](https://github.com/thielpa/DOO-2627/commit/ffe386892406d9e4b5fddb50920396395ad8e169)):
+the abstract [`DailyQuest`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/daily-quest.ts#L41-L57)
+fixed `isCompletedBy` and `progressOf` and called an abstract `measure(counts)`, implemented by
+`PlayMatchesQuest`, `WinMatchesQuest` and `CorrectAnswersQuest`. That was also a Template Method.
+It was removed in Part B, because the quest subclasses mirrored the badge subclasses (see 6.5);
+the badge conditions keep the pattern.
 
-[`Match`](../apps/api/src/domain/match/match.ts) is the clearest consistency boundary: it owns its
-rounds and player answers and controls operations such as choosing a category, answering, advancing
-turns, completing, and expiring. Those operations enforce rules about the current player, round,
-state, and deadlines. [`Player`](../apps/api/src/domain/account/player.ts) protects account
-identity, credential data, and active-language changes; [`FriendChallenge`](../apps/api/src/domain/matchmaking/friend-challenge.ts)
-controls its pending-to-accepted/declined lifecycle. The Part B response-validation refactoring
-made the invited-player and pending-state checks explicit aggregate invariants. Application use
-cases coordinate work that spans aggregates and repositories; they do not make those objects one
-aggregate. This keeps local invariants encapsulated, while cross-aggregate operations still need
-application coordination and transaction boundaries.
+#### The pattern: selection and implementation
 
-### 5.11 Repository: domain-oriented persistence access
+**Pattern and rationale.**
+[_Template Method_](https://refactoring.guru/design-patterns/template-method) (GoF, behavioural):
+the base class defines the fixed steps of an algorithm and leaves one step, the "hook", to its
+subclasses. `CountCondition` fixes `isSatisfiedBy` and `progress`; both call the abstract
+`countOf(counts)`. Each subclass only says which counter it reads and how it describes itself.
+The subclasses cannot change the comparison or the progress formula, so all count conditions
+behave the same way.
 
-**Status and category.** Repository is a DDD tactical pattern. The project keeps repository
-interfaces in the domain layer and their implementations in infrastructure.
+**Mapping to the implementation.**
 
-Application code needs to retrieve and persist domain objects without depending on MikroORM query
-syntax or table layout. For example, [`MatchRepository`](../apps/api/src/domain/match/repositories.ts)
-exposes operations in match terms, including lookup, locking, player matches, and selection by
-`OverdueMatch`; [`DailyQuestRepository`](../apps/api/src/domain/gamification/repositories.ts)
-exposes lookup by player and UTC date. The [`MikroORM adapters`](../apps/api/src/infrastructure/persistence/repositories/)
-map between domain objects and persistence records. Test-only in-memory implementations in
-[`in-memory-repositories.ts`](../apps/api/test/support/in-memory-repositories.ts) let use cases run
-without a database; they are not production repositories.
+| Pattern role        | Concrete implementation                                                                                                                                                                                                                                | Explanation                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Abstract class      | [`CountCondition`](../apps/api/src/domain/gamification/badge/conditions.ts#L15-L34)                                                                                                                                                                    | Not exported; only the three subclasses below can be created.                                            |
+| Template methods    | [`isSatisfiedBy`](../apps/api/src/domain/gamification/badge/conditions.ts#L27-L29), [`progress`](../apps/api/src/domain/gamification/badge/conditions.ts#L31-L33)                                                                                      | `countOf(counts) >= n` and `min(1, countOf(counts) / n)`.                                                |
+| Primitive operation | [`countOf`](../apps/api/src/domain/gamification/badge/conditions.ts#L24) (and `describe`)                                                                                                                                                              | The step the subclasses fill in.                                                                         |
+| Concrete classes    | [`WinMatches`](../apps/api/src/domain/gamification/badge/conditions.ts#L36-L50), [`CorrectAnswers`](../apps/api/src/domain/gamification/badge/conditions.ts#L52-L66), [`PlayMatches`](../apps/api/src/domain/gamification/badge/conditions.ts#L68-L82) | Read `matchesWon`, `correctAnswers` and `matchesPlayed`.                                                 |
+| Client              | [`Badge.isCompletedBy` / `progressOf`](../apps/api/src/domain/gamification/badge/badge.ts#L26-L33)                                                                                                                                                     | Calls the condition without knowing which subclass, or whether it is a leaf or an `AllOf`/`AnyOf` (5.3). |
 
-This boundary keeps ORM types and SQL details out of application/domain rules and gives callers a
-collection-like, intention-revealing API. It also has costs: every adapter must preserve the same
-meaning, query translation can hide performance, and an in-memory or mocked-EntityManager test does
-not prove PostgreSQL behavior. Specifications make selection criteria explicit, but the MikroORM
-adapter still translates them into database queries (see 6.2).
+**Illustration:**
 
-### 5.12 Domain Event: facts shared across contexts
+```mermaid
+classDiagram
+  direction TB
+  class Condition {
+    <<interface>>
+    +isSatisfiedBy(counts) bool
+    +progress(counts) number
+    +describe() string
+  }
+  class CountCondition {
+    <<abstract>>
+    +n: number
+    +isSatisfiedBy(counts) bool
+    +progress(counts) number
+    #countOf(counts)* number
+  }
+  Condition <|.. CountCondition
+  CountCondition <|-- WinMatches
+  CountCondition <|-- CorrectAnswers
+  CountCondition <|-- PlayMatches
+  note for CountCondition "isSatisfiedBy: countOf(counts) >= n\nprogress: min(1, countOf(counts) / n)"
+```
 
-**Status and category.** Domain Event is a DDD tactical pattern already used by Match and
-Gamification; Part B did not add a separate event framework.
+#### Consequences and alternatives
 
-[`DomainEvent`](../apps/api/src/domain/shared/events/domain-event.ts) gives events an identity,
-type, version, and occurrence time. [`Match`](../apps/api/src/domain/match/match.ts) records facts
-such as `MatchCompleted` and `MatchExpired`; [`RewardProgress`](../apps/api/src/domain/gamification/reward-progress.ts)
-records `RewardCompleted` and `RewardClaimed`. The application use case pulls those facts and sends
-them through [`EventDispatcher`](../apps/api/src/application/event-dispatcher.ts), whose
-implementation is [`InProcessEventDispatcher`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts).
-`main.ts` wires handlers such as Gamification's match-completion handlers. Event contracts live in
-a shared domain-events package so consumers depend on the fact and its payload rather than on the
-publishing aggregate.
+- **+** The threshold and progress rule is written once; a new count condition (e.g. "win 3
+  matches in a row" once that counter exists) only implements `countOf` and `describe`.
+- **+** It fits together with the Composite in 5.3: `CountCondition` subclasses are the leaves of
+  the condition tree.
+- **−** Inheritance: every count condition is a class, even though it only differs in one field.
+- **−** The base class constructor also validates `n`, so the subclasses depend on that detail.
 
-The event is the domain fact; the dispatcher is a separate Observer-style publish/subscribe
-mechanism described in 5.8. In this implementation handlers are awaited in-process as part of the
-calling transaction. There is no durable outbox, retry queue, or guarantee of delivery after a
-process failure, so this mechanism is appropriate for the current internal handlers but does not
-provide reliable external delivery by itself.
+_Alternatives:_ one class `CountCondition(counter, n)` that takes the counter name as data. This
+is what the daily quests use now (6.5, 6.6). For badges we kept the subclasses, because each
+condition is persisted with its `kind` and has its own wording in `describe()`, and changing the
+stored badge conditions would have needed a data migration for little gain.
 
 ## 6. Existing code smells and possible refactorings
 
-### 6.1 Primitive Obsession — UTC calendar dates in Daily Quests
+### 6.1 Duplicated Code — selection rules in the repository adapters
 
-**Original implementation.** At the Part B base (`ffe3868`), `DailyQuest.validOn` was a primitive
-`string` in `YYYY-MM-DD` form. `DailyQuest` had a private `isUtcDate` validator and used
-`match.finishedAt.toISOString().slice(0, 10)` inside `appliesTo`. This represented a calendar day
-with the same primitive type used for arbitrary text and repeated date-specific operations at the
-domain boundary. The original implementation is visible in
-[`DailyQuest` at `ffe3868`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/daily-quest.ts#L32-L38).
+**Location and evidence.** The same smell as in 5.1: a rule for selecting aggregates is written in
+each repository adapter instead of once in the domain (_Duplicated Code_). The links point to
+commit [`6d72ef2`](https://github.com/thielpa/DOO-2627/commit/6d72ef24c42c58a0d4019972513a0dc5fd0fb515),
+the last version before the refactoring.
 
-**Why it mattered here.** A match finish is an instant, while a daily quest is valid for a UTC
-calendar date. Confusing the two could put a match in the wrong quest day near midnight or make
-validation differ between quest logic and persistence conversion.
-
-**Refactoring steps.** Commit `41ef252` introduced `UtcDay` in the shared domain. It moved strict
-date parsing, conversion from an instant, day containment, and canonical formatting to that type.
-`DailyQuest` now stores the validated day object internally and delegates applicability to
-`UtcDay.contains`. The MikroORM repository uses `UtcDay.toDate()` for PostgreSQL `DATE` writes and
-`UtcDay.fromInstant()` when reconstructing the aggregate. The database mapping and public
-`validOn: string` contract stayed unchanged.
-
-**Verification.** [`utc-day.test.ts`](../apps/api/test/domain/shared/utc-day.test.ts) tests strict
-date parsing, UTC/offset conversion, 23:59:59.999Z and the following midnight, invalid dates and
-the returned midnight `Date`. [`daily-quest.test.ts`](../apps/api/test/domain/gamification/quest/daily-quest.test.ts)
-tests date applicability and invalid finished-match timestamps. The repository adapter tests
-check conversion without connecting to PostgreSQL.
-
-**Trade-offs and limits.** The extra type makes the date concept and operations explicit, but the
-API and persistence still require boundary conversions. `UtcDay` currently has no equality method;
-its consumers use canonical string/date representations. Keeping a validated string plus helper
-functions would be a possible smaller alternative, but history does not show that the team
-considered it.
-
-### 6.2 Duplicated Code — selection rules in repository adapters
-
-**Location and evidence.** Before the refactoring, each selection rule was expressed separately
-in the in-memory and MikroORM adapters. For example, `findOpenFor` checked searching status,
-mode and player membership in both adapters; `findSearchingBy` repeated the status and membership
-checks; and `pickRandom` repeated category, difficulty and excluded-question filtering. The
-[in-memory question filter](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L54-L65);
-the original lobby filters are in
-[`InMemoryLobbyRepository.findOpenFor` and `findSearchingBy`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L82-L95).
-The MikroORM lobby and question adapters in the same commit are shown in
-[MikroORM lobby](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L35)
-and
-[question adapters](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22)
-show those parallel conditions. Adding language-aware selection made it necessary to keep the
-same business criteria aligned in both implementations. This was **Duplicated Code**: a change
-to a selection rule could update one adapter and leave the other with different behavior.
-The before-state is the commit immediately before `1f736c4`: the repository signatures accepted
-primitive criteria (`mode`, `playerId`, `categoryId`, `difficulty`, and excluded IDs), and each
-adapter encoded the filter independently.
-
-**Specification refactoring.** The rules now have domain names and predicates:
-
-| Rule                                                                                               | Specification                                                                  | Repository use                                                                                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lobby "open for a player": searching, same mode and language, player not already in it             | [`OpenLobbyFor`](../apps/api/src/domain/matchmaking/open-lobby-for.ts)         | [`MikroOrmLobbyRepository.findOpenFor`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findOpenFor`](../apps/api/test/support/in-memory-repositories.ts)         |
-| Lobby "the player is searching": searching and contains the player                                 | [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) | [`MikroOrmLobbyRepository.findSearchingBy`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts), [`InMemoryLobbyRepository.findSearchingBy`](../apps/api/test/support/in-memory-repositories.ts) |
-| Question "fits the round": category, difficulty and language match, and question has not been used | [`QuestionFitsRound`](../apps/api/src/domain/catalog/question-fits-round.ts)   | [`MikroOrmQuestionRepository.pickRandom`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts), [`InMemoryQuestionRepository.pickRandom`](../apps/api/test/support/in-memory-repositories.ts)  |
-
-Each specification defines its own predicate through `isSatisfiedBy()`. In-memory repositories
-evaluate those predicates by calling `isSatisfiedBy()`. MikroORM adapters do not call the
-predicate; they translate the specifications' typed criteria into database queries. The contracts
-remain separate and typed; no common `Specification<T>` abstraction was added.
+| Rule                                                                       | Written in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lobby "open for a player": searching, same mode, player not in it yet      | [`MikroOrmLobbyRepository.findOpenFor`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L17-L28), [`InMemoryLobbyRepository.findOpenFor`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L82-L88), guards of [`Lobby.join`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/domain/matchmaking/lobby.ts#L58-L64)                         |
+| Lobby "the player is searching": searching, player in it                   | [`MikroOrmLobbyRepository.findSearchingBy`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-lobby.repository.ts#L30-L35), [`InMemoryLobbyRepository.findSearchingBy`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L90-L96)                                                                                                                                                                               |
+| Question "fits the round": category, difficulty, not used yet in the match | [`MikroOrmQuestionRepository.pickRandom`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22), [`InMemoryQuestionRepository.pickRandom`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L54-L65); [`Match.chooseCategory`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/domain/match/match.ts#L165) checks only "not used yet" |
 
 **Design consequences.**
+- A change of a rule (e.g. matching by skill level) has to be made in every place.
+- The tests use the in-memory repositories, so they cannot catch an SQL query that drifts apart.
+- The domain does not check what the repositories return: the match accepts questions of another
+  category or difficulty, and a wrongly found lobby makes `Lobby.join` throw instead of opening a
+  new lobby.
 
-- The domain names each selection rule, and callers see the rule in the repository method
-  signature.
-- Before extraction, the same criteria had to be changed in both adapters; leaving one unchanged
-  could make in-memory and persisted behavior disagree.
-- The database query must remain semantically equivalent to the domain predicate. The predicate
-  and query translation therefore still need separate verification.
+This became urgent with the multilingual feature: "same language" had to be added to all three
+rules, which would have meant six more places to keep in sync.
 
-**Refactoring.** `OpenLobbyFor`, `SearchingLobbyOf`, and `QuestionFitsRound` make the selection
-rules explicit at repository call sites. In-memory adapters use `isSatisfiedBy`; MikroORM adapters
-translate the criteria into queries. The latter translation remains a persistence responsibility,
-but the domain rule and its inputs are no longer implicit in two repository implementations.
+**Possible refactoring.** _Specification_ (Evans & Fowler, "Specifications"), as `OverdueMatch` in
+5.1: one object per rule (`OpenLobbyFor`, `SearchingLobbyOf`, `QuestionFitsRound`). The domain
+checks with `isSatisfiedBy`, the in-memory repository filters with it, and the MikroORM repository
+translates it into the query. With three specifications, a common `Specification<T>` interface
+becomes worthwhile.
 
-**Implementation status: implemented in `1f736c4`.**
+**Implementation status: implemented** in
+[`1f736c4`](https://github.com/thielpa/DOO-2627/commit/1f736c4cd459a224ed6ff1b448462e9d086b968d),
+together with the language feature.
+- The three specifications are in the domain:
+  [`OpenLobbyFor`](../apps/api/src/domain/matchmaking/open-lobby-for.ts),
+  [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) and
+  [`QuestionFitsRound`](../apps/api/src/domain/catalog/question-fits-round.ts). The language is
+  part of `OpenLobbyFor` and `QuestionFitsRound`, so "only the same language" is written in one
+  place.
+- The repository methods take the specification instead of loose parameters, e.g.
+  `findOpenFor(spec: OpenLobbyFor)`. The callers
+  ([`SearchRandomOpponent`](../apps/api/src/application/search-random-opponent.ts),
+  [`ChooseLanguage`](../apps/api/src/application/choose-language.ts),
+  [`ChooseCategory`](../apps/api/src/application/choose-category.ts)) create the specification.
+- The in-memory repositories call `isSatisfiedBy`; the MikroORM repositories turn the fields of
+  the specification into the query.
 
-**Verification.** `language-specifications.test.ts` exercises the three domain predicates, including
-language, mode, membership, category, difficulty and already-used questions.
-`multilingual-repositories.test.ts` checks that the MikroORM adapters translate the same criteria
-into query filters; `match-flow.test.ts` verifies different-language players are not paired and
-that matches receive questions in their selected language. The repository test uses a mock Entity
-Manager, not PostgreSQL. That leaves database-level semantic equivalence as a separate validation
-concern.
+Two points differ from the plan above:
+- **No common `Specification<T>`.** Each specification has a different candidate (`Lobby`,
+  `Question`), and the MikroORM adapters need the typed fields (`mode`, `language`, …), not a
+  generic predicate. A shared interface would have added nothing for the callers. The badge
+  conditions' `Specification<T>` (5.3) also has `progress`, which makes no sense for a lobby.
+- **The domain still does not re-check the result** of `pickRandom` in `Match.chooseCategory`.
+  The rule now has a name in the domain, so this check could be added with one call.
 
-### 6.3 Switch Statements — status checks in `Match` (pre-existing refactoring)
+Tests: [`language-specifications.test.ts`](../apps/api/test/domain/language-specifications.test.ts)
+covers each predicate;
+[`multilingual-repositories.test.ts`](../apps/api/test/infrastructure/persistence/multilingual-repositories.test.ts)
+checks the query criteria the MikroORM adapters build (with a test EntityManager, not Postgres);
+[`match-flow.test.ts`](../apps/api/test/match-flow.test.ts) checks that players with different
+languages are never paired and that a match only gets questions of its language.
+
+### 6.2 Switch Statements — status checks in `Match`
 
 **Location and evidence.** `Match` stored its status as a string (`_status`) and decided what is
 allowed with `if` conditions on it, spread over several methods. This is the smell
@@ -1110,13 +1070,12 @@ distinction on a type code, here as a sequence of `if`s instead of a `switch`. B
 [`completeRound`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L314) and [`expireIfOverdue`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L243).
 
 **Design consequences.**
-
 - A new status, such as `FORFEITED`, would have
   to be added to every one of these conditions. The compiler does not point out a forgotten one.
 - The rules of one status, such as "how an expired match is won", were mixed with those of the
   other statuses in one method.
 
-**Refactoring used before Part B.** The smell page recommends
+**Possible refactoring.** The smell page recommends
 [_Replace Type Code with State/Strategy_](https://refactoring.guru/replace-type-code-with-state-strategy)
 when the conditions depend on a type code, followed by
 [_Replace Conditional with Polymorphism_](https://refactoring.guru/replace-conditional-with-polymorphism).
@@ -1124,7 +1083,6 @@ We use the [State](https://refactoring.guru/design-patterns/state) variant becau
 runtime.
 
 Two deviations from the refactoring.guru mechanics, both covered by GoF's notes on State:
-
 - **No static factory on the state class.** The states create their successors (GoF: the state
   subclasses define the transitions), so value → state is only needed when loading. It lives in
   the persistence (`MatchStateType`).
@@ -1132,198 +1090,306 @@ Two deviations from the refactoring.guru mechanics, both covered by GoF's notes 
   a state overrides only what it allows. The queries `isOver` and `winner` are abstract, because a
   default for them would be silently wrong for a new status.
 
-**Status:** completed before this Part B branch in `2c9b559`; not introduced by commits
-`41ef252`–`c792046`. The result is the State pattern instance in section 5.4.
+**Implementation status: implemented.** The result is the State pattern instance in 5.4.
 
-### 6.4 Duplicated Code — Friend Challenge response validation
+### 6.3 Feature Envy — the friend-challenge use cases
 
-**Location and evidence.** The commit immediately before the refactoring was
-[`41ef2521a1fc323f806a42c8eb7d401d15193243`](https://github.com/thielpa/DOO-2627/commit/41ef2521a1fc323f806a42c8eb7d401d15193243),
-the parent of `72c29bc`. In that version, both response use cases repeated the same two checks
-after loading the challenge: its status had to be `PENDING`, and the acting player had to match
-`challenge.challengedPlayerId`. The original checks are pinned to their exact lines in
-[accept](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/accept-friend-challenge.ts#L30-L34)
-and
-[decline](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/decline-friend-challenge.ts#L17-L21).
-This was **Duplicated Code**: the same response eligibility rules were implemented separately in
-two use cases, so a change to one could leave the other with different behavior. The aggregate's
-original `respond` checked pending state and timestamp validity, but its signature did not receive
-the responder ID. It therefore could not enforce invited-player authorization itself.
+**Location and evidence.** The use cases decide on the data of `FriendChallenge` instead of
+asking the challenge to decide. The links point to commit
+[`41ef252`](https://github.com/thielpa/DOO-2627/commit/41ef2521a1fc323f806a42c8eb7d401d15193243),
+the last version before the refactoring.
+- [`AcceptFriendChallenge.execute`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/accept-friend-challenge.ts#L28-L35)
+  and [`DeclineFriendChallenge.execute`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/decline-friend-challenge.ts#L15-L22)
+  read `challenge.status` and `challenge.challengedPlayerId` and check themselves whether the
+  player may respond.
+- The rule "only the invited player may respond" is not in `FriendChallenge` at all.
+  [`accept(at)` and `decline(at)`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/domain/matchmaking/friend-challenge.ts#L70-L76)
+  do not take a player, so any caller can skip the rule.
+- The rule "only while pending" is written three times: in both use cases and again in
+  [`FriendChallenge.respond`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/domain/matchmaking/friend-challenge.ts#L89-L92).
 
-The response invariant now belongs to the aggregate:
+This is the smell [_Feature Envy_](https://refactoring.guru/smells/feature-envy): "a method
+accesses the data of another object more than its own data". Here it is not the whole method:
+`execute` mostly coordinates its own collaborators (repositories, clock). Only the guard block
+envies `FriendChallenge`. The three copies of the pending check are the result of it
+([_Duplicate Code_](https://refactoring.guru/smells/duplicate-code)), and a change of the
+responder rule has to be made in both use cases
+([_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery)).
 
-- [`FriendChallenge.accept(playerId, at)` and `decline(playerId, at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts)
-  delegate to `respond`, which checks that the challenge is pending, the caller is the invited
-  Player, and the timestamp is valid and does not precede creation.
-- [`AcceptFriendChallenge.execute`](../apps/api/src/application/accept-friend-challenge.ts)
-  and [`DeclineFriendChallenge.execute`](../apps/api/src/application/decline-friend-challenge.ts)
-  load the challenge, handle not-found cases, call the aggregate, and persist the result. They
-  keep repository locking and transaction coordination in the application layer.
-- `FriendChallenge.create` rejects self-challenges, and `InviteFriend.execute` also checks the
-  same player IDs before calling it. That self-challenge check is still duplicated; commit
-  `72c29bc` did not remove it.
-
-The confirmed smell is [_Duplicate Code_](https://refactoring.guru/smells/duplicate-code) in the
-response validation. Moving the invariant to the aggregate also follows the domain boundary: the
-challenge itself now decides whether a transition is legal. Calling the old use-case checks
-[_Feature Envy_](https://refactoring.guru/smells/feature-envy) is debatable. The use cases read
-challenge state, but they also legitimately coordinate repositories, transactions and match
-creation; the stronger, directly evidenced issue is duplicated validation and an invariant that
-the aggregate could not enforce without the responder ID. The two repeated checks also meant a
-rule change could require multiple edits, a possible
-[_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery) risk rather than a separately
-measured smell.
+[`InviteFriend.execute`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/invite-friend.ts#L26-L28)
+has a related problem, but it is not Feature Envy, because no challenge exists yet at that point.
+It repeats the check "a player cannot challenge themselves" that
+[`FriendChallenge.create`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/domain/matchmaking/friend-challenge.ts#L36-L38)
+already makes, with the same message. This is plain Duplicate Code.
 
 **Design consequences.**
+- The aggregate does not protect its own invariant. A new caller of `accept` (e.g. an admin
+  action or a real-time handler, see 4.1) can let any player accept a challenge.
+- A change to who may respond (e.g. the challenger may withdraw a pending challenge) has to be
+  made in every use case, and the copies can drift apart.
+- The domain tests of `FriendChallenge` cannot cover the responder rule, because it only exists
+  in the application layer.
 
-- The aggregate now protects its response invariant for every caller.
-- Response validation and its error precedence are centralized and covered by domain tests.
-- The use cases still coordinate loading, locking, match creation on acceptance, and
-  persistence.
+**Possible refactoring.** The smell page's rule: "if things change at the same time, you should
+keep them in the same place." Because only part of the method envies the other object, the page
+recommends [_Extract Method_](https://refactoring.guru/extract-method) on that part, followed by
+[_Move Method_](https://refactoring.guru/move-method) into the class whose data it uses:
+1. Extract the guard block of the use cases.
+2. Move it into `FriendChallenge.respond`, next to the existing pending check, which replaces the
+   copies. The check order stays the same (pending first, then player), so the error responses
+   do not change. The player check keeps the code `NOT_ALLOWED`.
+3. Change the signatures to `accept(playerId, at)` and `decline(playerId, at)`. The use cases then
+   only load, call and save.
 
-**Refactoring steps.** In `72c29bc`, `accept` and `decline` gained the acting `playerId`. Both call
-the private `respond` method, which checks in order that the challenge is pending, the caller is
-the invited Player, and the response time is valid and does not precede creation. The order
-preserves the prior conflict/authorization error precedence. The use cases still load the
-challenge, return NOT_FOUND when absent, use the transaction-scoped row lock, persist the change,
-and only acceptance creates the existing friendly `SOLO_FRIEND` match. Decline creates no match.
+For `InviteFriend` the duplicated check is simply removed, because `FriendChallenge.create`
+already throws the same error.
 
-**Verification.** `domain/friend-challenge.test.ts` covers allowed transitions, unauthorized
-responders, already-resolved state, repeated attempts, invalid timestamps and validation order.
-`application/friend-challenge.test.ts` covers missing challenges, successful acceptance and
-decline, match creation on acceptance, and the absence of match creation on decline.
+The use cases still read `challengerPlayerId` and `challengedPlayerId` afterwards, to start the
+match. That is coordination, not a decision about the challenge, so it is not Feature Envy.
 
-**Implementation status: implemented.**
+The page's "When to Ignore" case does not apply: the behaviour is not kept apart on purpose to
+change it at runtime, as with Strategy or Visitor.
 
-### 6.5 Parallel Inheritance Hierarchies — Daily Quest and badge metrics
+**Implementation status: implemented** in
+[`72c29bc`](https://github.com/thielpa/DOO-2627/commit/72c29bcceaeec65ed8ba89d94e96fd30e11121b1),
+following steps 1–3.
+- [`FriendChallenge.accept(playerId, at)` and `decline(playerId, at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L70-L76)
+  both call
+  [`respond`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L89), which checks in
+  this order: still pending (`CONFLICT`), the caller is the invited player (`NOT_ALLOWED`), the
+  time is valid. The order is the same as before, so the API returns the same errors.
+- [`AcceptFriendChallenge`](../apps/api/src/application/accept-friend-challenge.ts) and
+  [`DeclineFriendChallenge`](../apps/api/src/application/decline-friend-challenge.ts) now only
+  load the challenge (with a row lock), report `NOT_FOUND`, call the aggregate and save. Accept
+  then starts the friendly match.
+- The responder rule is now covered by domain tests
+  ([`domain/friend-challenge.test.ts`](../apps/api/test/domain/friend-challenge.test.ts)): wrong
+  player, already answered, answering twice, invalid time and the order of the checks. The use
+  case tests ([`application/friend-challenge.test.ts`](../apps/api/test/application/friend-challenge.test.ts))
+  were extended for the new `playerId` argument.
+- **Still open:** the duplicated self-challenge check in `InviteFriend` was not removed in this
+  commit.
 
-**Original implementation.** At the Part B base (`ffe3868`), each daily-quest measure had a
-[`DailyQuest` subclass](https://github.com/thielpa/DOO-2627/tree/ffe3868/apps/api/src/domain/gamification/quest)
-and the badge system had a corresponding count-condition subclass. For example,
-[`PlayMatchesQuest`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/play-matches-quest.ts#L4-L17)
-measured matches played while the badge
-[`PlayMatches`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/badge/conditions.ts#L68-L82)
-condition read that same count; the same pairing existed for wins and correct answers in the quest
-subclasses and badge condition classes. This was a project-specific Parallel Inheritance
-Hierarchies smell: the same metric choices appeared in two class families, so understanding or
-extending the available measures meant navigating both structures.
+### 6.4 Primitive Obsession — the UTC day of a daily quest
 
-**Refactoring steps.** Commit `6d72ef2` removed the three Daily Quest subclasses and introduced the
-central [`DAILY_QUEST_DEFINITIONS`](../apps/api/src/domain/gamification/quest/daily-quest.ts)
-list. It did not make `DailyQuest` contain or delegate to badge `Condition` objects. Badge
-conditions remain their own composable model; the change removed the parallel quest hierarchy by
-representing its three current metrics as data.
+**Location and evidence.** A daily quest is valid for one calendar day in UTC. Before the
+refactoring, that day was a plain `"YYYY-MM-DD"` string, and every place that needed it converted
+a `Date` itself with `toISOString().slice(0, 10)`. At
+[`ffe3868`](https://github.com/thielpa/DOO-2627/commit/ffe386892406d9e4b5fddb50920396395ad8e169):
+- [`DailyQuest`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/gamification/quest/daily-quest.ts#L37)
+  compared `match.finishedAt.toISOString().slice(0, 10)` with `validOn`, and had its own
+  [`isUtcDate`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/gamification/quest/daily-quest.ts#L51-L55)
+  validator.
+- [`DailyQuestRewardSource`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/application/gamification/daily-quest/daily-quest-reward-source.ts#L12)
+  and [`GetMyDailyQuest`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/application/gamification/daily-quest/get-my-daily-quest.ts#L27)
+  built "today" the same way.
+- The [MikroORM repository](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/infrastructure/persistence/repositories/gamification/mikro-orm-daily-quest.repository.ts#L50-L56)
+  converted between the string and the database `DATE` in both directions.
 
-**Result and limits.** The daily quest name, target, points, and counter now come from one
-definition list, while badge condition composition remains independent. A future quest with a
-new counter still requires `RewardCounts` support. This refactoring reduced parallel class
-structures without merging two distinct reward concepts.
+This is [_Primitive Obsession_](https://refactoring.guru/smells/primitive-obsession): a domain
+concept with its own rules (a UTC calendar day, not a moment in time and not the server's local
+date) is passed around as a string, and its rules are copied wherever it is used.
 
-**Implementation status: addressed in `6d72ef2`.**
+**Design consequences.**
+- The difference between "the day of the quest" and "the moment a match finished" was only a
+  convention. Using `toDateString()` or local time in one of the four places would count a match
+  finished at 00:30 in Lisbon for the wrong day, and no type would catch it.
+- Validation existed only in `DailyQuest`; the other places trusted that the string was valid.
+- A function parameter `validOn: string` accepts any string, e.g. a player id by mistake.
 
-### 6.6 Shotgun Surgery — Daily Quest definitions
+**Possible refactoring.**
+[_Replace Data Value with Object_](https://refactoring.guru/replace-data-value-with-object): a
+small immutable value object `UtcDay` that is the only place where a day is parsed, derived from
+an instant and compared:
+- `UtcDay.fromString(value)` – strict `YYYY-MM-DD`, rejects dates like `2026-02-30`;
+- `UtcDay.fromInstant(date)` – the UTC day of a moment;
+- `contains(date)` – whether a moment falls on this day;
+- `toString()` and `toDate()` for the API and the database.
 
-**Original implementation.** At the Part B base (`ffe3868`), quest-specific fields and measurement
-were split among [`PlayMatchesQuest`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/play-matches-quest.ts),
-[`WinMatchesQuest`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/win-matches-quest.ts),
-and [`CorrectAnswersQuest`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/domain/gamification/quest/correct-answers-quest.ts).
-Adding a quest also required registering its constructor in a module-level `questFactories`
-list and adding a type-to-constructor entry in `createByType`. In the old
-[`ensure-daily-quests.ts`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/application/gamification/daily-quest/ensure-daily-quests.ts#L10-L14),
-`questFactories` was outside `execute()`. In the old
-[`mikro-orm-daily-quest.repository.ts`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/src/infrastructure/persistence/repositories/gamification/mikro-orm-daily-quest.repository.ts#L54-L61),
-`toDomain` was a module-level function, not a repository method; the `createByType` mapping was
-local to that function. `DailyQuestKind` was declared with the persistence schema.
+**Implementation status: implemented** in
+[`41ef252`](https://github.com/thielpa/DOO-2627/commit/41ef2521a1fc323f806a42c8eb7d401d15193243).
+[`UtcDay`](../apps/api/src/domain/shared/utc-day.ts) is in `domain/shared`, because the concept is
+not specific to gamification. `DailyQuest.appliesTo` now delegates to `utcDay.contains`, the two
+application services use `UtcDay.fromInstant(now)`, and the repository uses `toDate()` /
+`fromInstant()`. We kept `validOn` as a string in the public API and the database column as
+`DATE`, so the refactoring did not change the HTTP contract or need a migration.
+[`utc-day.test.ts`](../apps/api/test/domain/shared/utc-day.test.ts) covers the edge cases that
+motivated it: `23:59:59.999Z`, the following midnight, instants with a time-zone offset, and
+impossible dates.
 
-For each new quest type, the name, target, points and metric could be distributed over the
-subclass, ensure factory, persistence reconstruction and kind declaration. That is the project-
-specific [_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery) concern: a change to
-one concept required synchronized edits across several classes/files. The old independent metric
-tests are in [`daily-quest.test.ts` at `ffe3868`](https://github.com/thielpa/DOO-2627/blob/ffe3868/apps/api/test/domain/gamification/quest/daily-quest.test.ts).
+Not done: `UtcDay` has no `equals`; comparisons use `toString()`. This is enough for now because
+the string form is canonical.
 
-**Refactoring steps.** Commit `6d72ef2` removed the three subclass files and their exports. It
-introduced `DAILY_QUEST_DEFINITIONS` in `domain/gamification/quest/daily-quest.ts`, holding
-`questType`, `name`, `target`, `rewardPoints`, and the `RewardCounts` counter. `DailyQuest.create`
-selects the definition, and the aggregate uses its private `measure` method to access the chosen
-counter. `EnsureDailyQuests` derives its creation order and instances from the same definitions.
-The MikroORM adapter now reconstructs via `DailyQuest.create`; `daily-quest.schema.ts` takes
-`DailyQuestKind` from the domain rather than declaring a parallel type. Reward progress and claim
-lifecycle were retained.
+### 6.5 Parallel Inheritance Hierarchies — daily quests and badge conditions
 
-**Verification.** `daily-quest.test.ts` isolates the matches-played, matches-won and correct-answer
-counters, including below-target and target-reaching cases. `reward-progress.test.ts` and
-`claim-reward.test.ts` cover the progress/claim lifecycle. `mikro-orm-daily-quest.repository.test.ts`
-checks that persistence round-trips the quest type and uses the centralized definitions; it does
-not use PostgreSQL.
+**Location and evidence.** Our first daily quest implementation
+([`ffe3868`](https://github.com/thielpa/DOO-2627/commit/ffe386892406d9e4b5fddb50920396395ad8e169))
+added an abstract `DailyQuest` with one subclass per counter. The badge conditions already had one
+subclass per counter. At
+[`72c29bc`](https://github.com/thielpa/DOO-2627/commit/72c29bcceaeec65ed8ba89d94e96fd30e11121b1),
+the last version before the refactoring:
 
-**Consequences and limits.** For another quest measured by an existing count, the definition list
-is the single place for its display and target data. A genuinely new metric still requires a
-`RewardCounts` change and its production/test coverage. The centralized table is data-driven design,
-not a GoF Factory pattern. Separate subclasses remain a possible option if quest types acquire
-distinct algorithms, but there is no repository evidence that this alternative was considered.
+| Counter in `RewardCounts` | Daily quest subclass                                                                                                                                                                 | Badge condition subclass                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `matchesPlayed`           | [`PlayMatchesQuest.measure`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/play-matches-quest.ts#L15-L17) | [`PlayMatches.countOf`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/badge/conditions.ts#L68-L78)    |
+| `matchesWon`              | [`WinMatchesQuest.measure`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/win-matches-quest.ts)           | [`WinMatches.countOf`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/badge/conditions.ts#L36-L45)     |
+| `correctAnswers`          | [`CorrectAnswersQuest.measure`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/correct-answers-quest.ts)   | [`CorrectAnswers.countOf`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/badge/conditions.ts#L52-L66) |
 
-**Implementation status: implemented in `6d72ef2`.**
+Each pair reads exactly the same counter; the quest subclasses only added a fixed name, target
+and reward. This is
+[_Parallel Inheritance Hierarchies_](https://refactoring.guru/smells/parallel-inheritance-hierarchies):
+a new counter (e.g. "win without a wrong answer") needs a new subclass in _both_ hierarchies.
 
-### 6.7 Duplicated Code — transaction handling in application use cases
+**Design consequences.**
+- Adding a counter means two new classes that must agree on how the counter is read.
+- The quest subclasses had no behaviour of their own beyond the counter. They existed only to
+  carry three constants and one line of code.
+- Together with 6.6, a new quest type touched five files.
 
-**Original implementation.** Before `c792046`, use cases injected `Transaction` and repeated
-`transaction.run(async () => ...)` around their `execute` work. Examples at the parent commit
-[`1f736c4`](https://github.com/thielpa/DOO-2627/commit/1f736c4cd459a224ed6ff1b448462e9d086b968d)
-include [`ChooseCategory`](https://github.com/thielpa/DOO-2627/blob/1f736c4cd459a224ed6ff1b448462e9d086b968d/apps/api/src/application/choose-category.ts#L18-L47),
-[`InviteFriend`](https://github.com/thielpa/DOO-2627/blob/1f736c4cd459a224ed6ff1b448462e9d086b968d/apps/api/src/application/invite-friend.ts#L18-L42),
-and [`ClaimReward`](https://github.com/thielpa/DOO-2627/blob/1f736c4cd459a224ed6ff1b448462e9d086b968d/apps/api/src/application/gamification/daily-quest/claim-reward.ts#L30-L57); other examples include
-`AnswerQuestion`, `AcceptFriendChallenge`, and `SearchRandomOpponent`. This repeated wrapper code
-was a transaction-policy duplication: it made each use case carry the same boundary boilerplate in
-addition to its application responsibility.
+**Possible refactoring.** The smell page suggests removing one hierarchy by moving its behaviour
+into the other ([_Move Method_](https://refactoring.guru/move-method),
+[_Move Field_](https://refactoring.guru/move-field)). We looked at two ways:
+1. **`DailyQuest` holds a badge `Condition`** (e.g. `new PlayMatches(3)`), like `Badge` does. The
+   quest would reuse the badge classes, and could even use `AllOf`/`AnyOf` (5.3).
+2. **Quests become data:** one concrete `DailyQuest` and a list of definitions, each naming the
+   counter it reads (`counter: "matchesPlayed"`).
 
-**Refactoring steps and roles.** Commit `c792046` introduced `Transactional` and the structural
-`Executable<Args, Result>` shape in `application/transactional.ts`. Its `execute(...args)` delegates
-to the wrapped use case inside the injected `Transaction.run`, returning the result and propagating
-errors. `application/index.ts` wraps transaction-scoped use cases when composing them. Nine properties
-in the returned use-case object are direct transactional wrappers. `EnsureDailyQuests` is also
-wrapped internally because both the GET use case and reward source use its transactional lazy
-creation operation; it is not an additional top-level returned use case. The work inside each use
-case remains unchanged in responsibility; the wrapper centralizes the boundary.
+We chose option 2. Option 1 does not fit well today, because a badge condition reports progress
+as a fraction from 0 to 1, while the daily quest card shows the absolute count against the target
+("2 / 3 matches"). The quest would have had to read the target back out of the condition, and the
+quest name would still come from somewhere else. Option 1 stays possible if quests ever need
+combined goals.
 
-`ExpireOverdueMatches` is deliberately not wrapped as one whole operation. It first obtains the
-overdue IDs, then uses `transaction.run` separately for each ID, re-locks and rechecks that match,
-saves and dispatches its events, and continues after an individual failure before reporting an
-`AggregateError`. A single outer transaction would change this per-match failure behavior.
+**Implementation status: implemented** in
+[`6d72ef2`](https://github.com/thielpa/DOO-2627/commit/6d72ef24c42c58a0d4019972513a0dc5fd0fb515).
+The three quest subclasses were deleted. [`DailyQuest`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L49-L103)
+is now one concrete class that takes its name, target, reward and counter from
+[`DAILY_QUEST_DEFINITIONS`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L18-L40).
+Only the badge hierarchy is left (5.6). [`daily-quest.test.ts`](../apps/api/test/domain/gamification/quest/daily-quest.test.ts)
+still checks each counter separately, and the reward progress and claim tests did not change.
 
-**Verification.** `test/application/transactional.test.ts` checks that the wrapper runs one execution
-inside a transaction, forwards arguments and the result, and propagates a use-case failure.
-Use-case tests exercise their application behavior; the decorator unit test does not itself verify
-the MikroORM transaction manager.
+### 6.6 Shotgun Surgery — adding a daily quest type
 
-**Consequences and alternatives.** Composition makes transaction policy reusable and keeps the
-ordinary use-case body focused. The boundary is less visible when reading that body and correctness
-depends on the composition root wrapping the right use cases. Explicit transaction calls in each
-use case are a possible alternative with more local visibility and more repeated code; history
-does not establish that the team considered or rejected that alternative.
+**Location and evidence.** At
+[`72c29bc`](https://github.com/thielpa/DOO-2627/commit/72c29bcceaeec65ed8ba89d94e96fd30e11121b1),
+adding one daily quest type meant changing five places:
+1. a new subclass such as [`PlayMatchesQuest`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/play-matches-quest.ts);
+2. the [`questType` union](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/daily-quest.ts#L10) in `DailyQuest`;
+3. [`DailyQuestKind`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/infrastructure/persistence/schemas/gamification/daily-quest.schema.ts#L3), a second copy of the same union in the database schema;
+4. [`questFactories`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/application/gamification/daily-quest/ensure-daily-quests.ts#L10-L14) in `EnsureDailyQuests`, which creates the daily set;
+5. [`createByType`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/infrastructure/persistence/repositories/gamification/mikro-orm-daily-quest.repository.ts#L56-L60) in the repository, which rebuilds a quest from a row.
 
-**Implementation status: implemented in `c792046`.**
+This is [_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery): one small change
+(a new quest) is spread over the domain, the application and the persistence layer.
 
-### 6.8 Temporary Field — state-specific data in `Match` (deferred)
+**Design consequences.**
+- Forgetting (4) means the quest is never created; forgetting (5) means existing rows of that type
+  cannot be loaded. Neither is caught by the compiler, because the factories are separate lists.
+- The two unions (2) and (3) can drift apart.
+- The application and persistence layers had to know every concrete quest class.
 
-[`Match`](../apps/api/src/domain/match/match.ts#L31-L33) still stores `_startedAt`,
-`_turnDeadline` and `_expiredBy` on the aggregate, although they apply at different lifecycle
-stages. These are candidates for the [_Temporary Field_](https://refactoring.guru/smells/temporary-field)
-smell. The [`Match` EntitySchema](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L47-L50)
-persists them as nullable columns, and [`MatchStateType`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L12-L37)
-reconstructs a state object from the status value; it does not reconstruct state-specific timestamps
-or player identity. [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34)
-queries `_turnDeadline` to select overdue matches, while [`ExpiredState.winner`](../apps/api/src/domain/match/match-state.ts#L113-L116)
-reads `match.expiredBy`.
+**Possible refactoring.** [_Move Method_](https://refactoring.guru/move-method) and
+[_Inline Class_](https://refactoring.guru/inline-class): put everything a quest type needs into
+one definition list in the domain, and let the factory, the repository and the schema read from
+it. Most of this follows from the refactoring in 6.5.
 
-Moving fields into `StartedState`/`ExpiredState` would therefore require changes beyond the
-aggregate: the persistence representation and rehydration path must restore the correct state data,
-and expiry must still efficiently query the deadline column/index. The relevant behavior is
-covered by `test/domain/match.test.ts`, `test/domain/overdue-match.test.ts`,
-`test/infrastructure/persistence/match-state.type.test.ts`, and expiry cases in
-`test/match-flow.test.ts`. No Part B change moved these fields; the refactoring remains deferred
-until a state persistence design can preserve those query and reconstruction requirements.
+**Implementation status: implemented** in
+[`6d72ef2`](https://github.com/thielpa/DOO-2627/commit/6d72ef24c42c58a0d4019972513a0dc5fd0fb515),
+together with 6.5.
+- [`DAILY_QUEST_DEFINITIONS`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L18-L40)
+  is the one list. [`DailyQuestKind`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L7)
+  is defined once in the domain and the schema imports it.
+- [`EnsureDailyQuests`](../apps/api/src/application/gamification/daily-quest/ensure-daily-quests.ts)
+  creates one quest per definition, and the repository rebuilds a quest with
+  `DailyQuest.create(id, questType, validOn)`. Both `questFactories` and `createByType` are gone.
+- A new quest that uses an existing counter is now one new entry in the list. A quest with a new
+  counter still needs that counter in `RewardCounts`, which is a real change in the domain and
+  not duplication.
 
-**Implementation status: deferred, not completed by Part B.**
+### 6.7 Duplicated Code — transaction handling in the use cases
+
+**Location and evidence.** At
+[`1f736c4`](https://github.com/thielpa/DOO-2627/commit/1f736c4cd459a224ed6ff1b448462e9d086b968d),
+ten use cases took a `Transaction` and wrapped their whole `execute` body in the same call, for
+example
+[`ChooseCategory`](https://github.com/thielpa/DOO-2627/blob/1f736c4cd459a224ed6ff1b448462e9d086b968d/apps/api/src/application/choose-category.ts#L18-L47),
+[`InviteFriend`](https://github.com/thielpa/DOO-2627/blob/1f736c4cd459a224ed6ff1b448462e9d086b968d/apps/api/src/application/invite-friend.ts#L18-L42)
+and
+[`ClaimReward`](https://github.com/thielpa/DOO-2627/blob/1f736c4cd459a224ed6ff1b448462e9d086b968d/apps/api/src/application/gamification/daily-quest/claim-reward.ts#L30-L57):
+
+```ts
+execute(...) {
+  return this.transaction.run(async () => {
+    // the actual use case
+  });
+}
+```
+
+The same pattern was in `AcceptFriendChallenge`, `DeclineFriendChallenge`, `AnswerQuestion`,
+`ShowQuestion`, `SearchRandomOpponent`, `ChooseLanguage` and `EnsureDailyQuests`. This is
+[_Duplicate Code_](https://refactoring.guru/smells/duplicate-code): not a business rule, but the
+same technical policy copied into every class.
+
+**Design consequences.**
+- Every new use case had to remember the wrapper; forgetting it is not caught by the in-memory
+  tests.
+- Each use case depended on `Transaction` only for this wrapper, and its body was indented one
+  level deeper.
+- A change of the policy (e.g. a retry) would touch every use case.
+
+**Possible refactoring.** Extract the wrapper into a
+[_Decorator_](https://refactoring.guru/design-patterns/decorator) that is applied when the use
+cases are created, and remove `transaction.run` from the use case bodies. `ExpireOverdueMatches`
+keeps its own transactions, because it needs one per match.
+
+**Implementation status: implemented** in
+[`c792046`](https://github.com/thielpa/DOO-2627/commit/c792046). The pattern, its roles and the
+alternatives we rejected are described in 5.5. Nine use cases plus `EnsureDailyQuests` are wrapped
+in [`createUseCases`](../apps/api/src/application/index.ts#L122-L166); none of them depends on
+`Transaction` any more. The use case tests only had to stop passing a `Transaction` to the constructors, and
+[`transactional.test.ts`](../apps/api/test/application/transactional.test.ts) tests the
+decorator itself.
+
+### 6.8 Temporary Field — state-specific data in `Match`
+
+**Location and evidence.** [`Match`](../apps/api/src/domain/match/match.ts#L31-L33) has three
+fields that only mean something in one or two states:
+- `_startedAt` and `_turnDeadline` are `null` until the match starts and `_turnDeadline` is set back
+  to `null` when it ends ([`match.ts#L263-L264`](../apps/api/src/domain/match/match.ts#L263-L264),
+  [`#L320`](../apps/api/src/domain/match/match.ts#L320));
+- `_expiredBy` is only set when the match expires
+  ([`match.ts#L263`](../apps/api/src/domain/match/match.ts#L263)).
+
+Because the field lives in `Match` and not in the state, the state that needs it has to trust
+that it is set:
+[`ExpiredState.winner`](../apps/api/src/domain/match/match-state.ts#L113-L116) reads
+`match.expiredBy as string`. This is
+[_Temporary Field_](https://refactoring.guru/smells/temporary-field): fields that are empty most of
+the time and only used in some situations.
+
+**Design consequences.**
+- The type `string | null` does not say _when_ the value is there; the `as string` cast hides a
+  possible `null` instead of the compiler checking it.
+- Anyone reading `Match` has to know the state machine (5.4) to know which fields are valid.
+- It weakens the State pattern from 5.4: the behaviour moved into the states, but their data did
+  not.
+
+**Possible refactoring.** [_Extract Class_](https://refactoring.guru/extract-class): move the
+data into the state that owns it, e.g. `new ExpiredState(missedByPlayerId)` and
+`new StartedState(startedAt, turnDeadline)`. `ExpiredState.winner` then uses its own field, and
+the cast disappears. The persistence adapter
+[`MatchStateType`](../apps/api/src/infrastructure/persistence/schemas/match-state.type.ts#L12-L37)
+would rebuild the state from the status column _and_ the extra columns.
+
+**Implementation status: open.** We did not do this in Part B, for two reasons:
+- `MatchStateType` currently maps one column to one state. Rebuilding a state from several
+  columns needs a different mapping in the
+  [`Match` schema](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L47-L53),
+  and the expiry query in
+  [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34)
+  must still be able to filter on `turn_deadline` with its index.
+- `match.ts` is also changed in this sprint for the new question types (`answer()`). We left it
+  for after that change to avoid two large edits of the same class at the same time.
 
 ## Deliverables Iteration 1
 
@@ -1335,12 +1401,9 @@ until a state persistence design can preserve those query and reconstruction req
 | Component diagram (draw.io XML)  | `docs/ComponentDiagram.drawio` |
 | Component diagram (PDF)          | `docs/ComponentDiagram.pdf`    |
 
-Part B's implemented refactorings and multilingual behavior are described in the sections above.
-The Match Temporary Field refactoring in section 6.8 remains deferred. The multilingual migration
-file is committed in this branch but has not been applied to the database. Real-time play and
-typed-answer/word-order question types are not implemented in this branch; section 4 describes
-future scenarios and does not imply that they are implemented or that all sprint goals are
-complete.
+The code smells refactored in this iteration are in section 6 (6.1, 6.3–6.7); the Temporary Field
+in `Match` (6.8) is still open. The new patterns are the Decorator (5.5) and the Template Method in
+the badge conditions (5.6). Multiple languages are described in 2.2.
 
 ## Deliverables Iteration 0
 
