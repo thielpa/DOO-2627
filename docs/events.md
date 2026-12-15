@@ -30,9 +30,9 @@ The notification code imports only `domain/shared/events` from the Match side. B
   match was saved. The match change and its notifications are committed together or not at all.
   If a handler throws, the whole transaction rolls back.
 - **No external calls.** Handlers only write the `Notification` and its `PENDING` `Delivery` rows
-  (the outbox). The relay job sends them afterwards (design.md, 5.5).
+  (the outbox). The relay job sends them afterwards (design.md, 5.9).
 - **Idempotent.** The same `eventId` may arrive more than once. Each notification is inserted with
   `INSERT ... ON CONFLICT (event_id, recipient_id) DO NOTHING`, and its deliveries only when the
   row was inserted. A duplicate is ignored and never aborts the match transaction (design.md,
-  5.6). The dispatcher does not need to isolate handlers for this.
+  5.10). The dispatcher does not need to isolate handlers for this.
 - **No ordering** between different events is assumed.
