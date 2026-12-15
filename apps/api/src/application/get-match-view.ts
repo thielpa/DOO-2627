@@ -3,12 +3,13 @@ import {
   DomainError,
   type Match,
   type MatchRepository,
+  type PlayerRepository,
   QUESTIONS_PER_ROUND,
   type ReadonlyRound,
   type RoundStatus,
 } from "../domain";
 import type { CategoryView } from "./list-categories";
-import { type MatchSummary, summarize } from "./match-summary";
+import { type MatchSummary, opponentUsernames, summarize } from "./match-summary";
 
 export interface RoundView {
   number: number;
@@ -39,6 +40,7 @@ export class GetMatchView {
   constructor(
     private readonly matches: MatchRepository,
     private readonly categories: CategoryRepository,
+    private readonly players: PlayerRepository,
   ) {}
 
   async execute(matchId: string, playerId: string): Promise<MatchView> {
@@ -46,11 +48,14 @@ export class GetMatchView {
     if (!match) throw new DomainError("NOT_FOUND", "Match not found");
     match.assertParticipant(playerId);
 
-    const categories = await this.categories.forLanguage(match.language);
+    const [categories, usernames] = await Promise.all([
+      this.categories.forLanguage(match.language),
+      opponentUsernames([match], playerId, this.players),
+    ]);
     const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
 
     return {
-      ...summarize(match, playerId),
+      ...summarize(match, playerId, usernames),
       rounds: match.rounds.map((round) => roundView(match, round, playerId, categoryNameById)),
       current: currentRoundView(match, playerId, categories),
     };

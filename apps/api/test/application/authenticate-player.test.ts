@@ -73,6 +73,7 @@ describe("AuthenticatePlayer", () => {
     const players = {
       byUsername: async () => racedPlayer,
       byId: async () => null,
+      byIds: async () => [],
       save: async () => {
         throw new DomainError("CONFLICT", "A Player with this username already exists");
       },
@@ -89,6 +90,7 @@ describe("AuthenticatePlayer", () => {
     const players = {
       byUsername: async () => racedPlayer,
       byId: async () => null,
+      byIds: async () => [],
       save: async () => {
         throw new DomainError("CONFLICT", "A Player with this username already exists");
       },
@@ -121,6 +123,7 @@ describe("AuthenticatePlayer", () => {
         throw failure;
       },
       byId: async () => null,
+      byIds: async () => [],
       save: async () => {},
     };
     const { hasher } = fakeHasher();
@@ -135,6 +138,7 @@ describe("AuthenticatePlayer", () => {
     const players = {
       byUsername: async () => null,
       byId: async () => null,
+      byIds: async () => [],
       save: async () => {
         throw failure;
       },

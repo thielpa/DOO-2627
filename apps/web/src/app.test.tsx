@@ -84,6 +84,7 @@ const summary: MatchSummary = {
   difficulty: "MEDIUM",
   language: "DE",
   startedAt: "2026-11-05T10:00:00.000Z",
+  opponentUsername: "bob",
   isYourTurn: true,
   turnDeadline: new Date(Date.now() + 5 * 60 * 60 * 1000 + 60_000).toISOString(),
   yourScore: 2,
@@ -659,6 +660,7 @@ it("shows the scores while waiting for the opponent", async () => {
 
   expect(await screen.findByText("Waiting for your opponent…")).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "bob" })).toBeInTheDocument();
 });
 
 const finished = (id: string, status: "COMPLETED" | "EXPIRED", result: MatchSummary["result"]) => ({

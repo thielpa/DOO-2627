@@ -271,6 +271,10 @@ describe("match", () => {
     expect(aliceView.opponentScore).toBe(0);
     expect(aliceView.turnDeadline).toBeNull();
     expect(bobView).toMatchObject({ status: "COMPLETED", result: "LOST", opponentScore: total });
+    expect(aliceView.opponentUsername).toBe(bob);
+    expect(bobView.opponentUsername).toBe(alice);
+    const [aliceSummary] = await json<MatchSummary[]>(call(alice, "GET", "/api/matches"));
+    expect(aliceSummary?.opponentUsername).toBe(bob);
     expect(aliceView.rounds.map((r) => r.status)).toEqual(["COMPLETED", "COMPLETED", "COMPLETED"]);
 
     const list = await json<MatchView[]>(call(bob, "GET", "/api/matches"));

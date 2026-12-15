@@ -69,6 +69,22 @@ describe("MikroOrmPlayerRepository", () => {
     expect(await repository.byUsername("ALICE")).toBe(player);
   });
 
+  it("finds several players by ID in one query", async () => {
+    const player = Player.create("00000000-0000-4000-8000-000000000001", "alice", "argon-hash");
+    let query: unknown;
+    const em = {
+      find: async (_entity: unknown, where: unknown) => {
+        query = where;
+        return [player];
+      },
+    } as unknown as EntityManager;
+
+    const found = await new MikroOrmPlayerRepository(em).byIds([player.id, "missing"]);
+
+    expect(found).toEqual([player]);
+    expect(query).toEqual({ _id: { $in: [player.id, "missing"] } });
+  });
+
   it("returns null when no player matches", async () => {
     const { repository } = makeRepository();
 

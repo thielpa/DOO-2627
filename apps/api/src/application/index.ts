@@ -148,8 +148,8 @@ export function createUseCases(
     ),
     getLobby: new GetLobby(lobbies),
     listCategories: new ListCategories(categories),
-    listMyMatches: new ListMyMatches(matches),
-    getMatchView: new GetMatchView(matches, categories),
+    listMyMatches: new ListMyMatches(matches, players),
+    getMatchView: new GetMatchView(matches, categories, players),
     chooseCategory: new Transactional(new ChooseCategory(matches, questions, now), transaction),
     showQuestion: new Transactional(new ShowQuestion(matches, questions, now), transaction),
     answerQuestion: new Transactional(
