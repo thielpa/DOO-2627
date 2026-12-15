@@ -20,9 +20,6 @@ export class InviteFriend {
     ]);
     if (!challenged) throw new DomainError("NOT_FOUND", "Player not found");
     if (!challenger) throw new DomainError("NOT_FOUND", "Player not found");
-    if (challenger.id === challenged.id) {
-      throw new DomainError("CONFLICT", "A Player cannot challenge themselves");
-    }
     if (await this.challenges.pendingBetween(challenger.id, challenged.id)) {
       throw new DomainError("CONFLICT", "A pending challenge already exists");
     }
