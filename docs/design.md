@@ -39,6 +39,7 @@ domain into five bounded contexts:
 | Social          | Player Invitation             | results were shared, friend invited, friend accepted, friend request expired                                                                                      |
 
 The policies on the board connect the contexts and describe the rules of a match:
+
 - _When a game mode is selected,_ Matchmaking starts the search, the challenge or the team
   formation; once players are found, a match is started.
 - _When a category is chosen,_ the opponent gets a "question ready" notification. This is a
@@ -56,6 +57,7 @@ The policies on the board connect the contexts and describe the rules of a match
 
 The model has one package per bounded context from 2.1, plus a **Catalog** package for the
 questions, which several contexts read.
+
 - **Account / Profile:** a **Player** has a username, credential hash and active **Language**. The
   active language is part of the domain model and is used by matchmaking and question selection.
   The current `Player` aggregate owns identity, credential hash and language selection; application
@@ -90,6 +92,7 @@ gives existing players, categories, questions, lobbies and matches German as the
 `seed-catalog.ts` adds an English catalog with the same categories.
 
 **Why these decisions?**
+
 - **`Match` is the aggregate root of `Round` and `PlayerAnswer`.** Rounds and answers only change
   through the match, so it can enforce whose turn it is and the deadline.
 - **`Catalog` as its own package.** Questions and categories are read by the match, but they are
@@ -121,6 +124,7 @@ provider integration. The remaining systems in the diagram are future architectu
 runtime components.
 
 The diagram groups the target architecture into four subsystems:
+
 1. **Client:** the current `React Web App (SPA)` talks to the API over REST/HTTP. WebSocket support
    for real-time matches is planned.
 2. **Server / API:** the current backend is one Hono/Bun deployable with domain modules inside it;
@@ -153,6 +157,7 @@ The API is layered (see [architecture.md](architecture.md)); the modules are fol
 layers (e.g. `domain/match`, `domain/matchmaking`).
 
 **Why these decisions?**
+
 - **One module per bounded context, in one deployable.** Each module has one domain concern from
   the EventStorming, without the network calls and deployment of separate services.
 - **Database and cache behind interfaces.** The storage technology can change without changing
@@ -171,6 +176,7 @@ layers (e.g. `domain/match`, `domain/matchmaking`).
 
 Today, each player plays at their own time and gets a notification when it is their turn. In the
 new scenario, a second play mode is added: **real time**.
+
 - Players are online at the same time.
 - Everyone sees the same question at the same moment, with a timer controlled by the server.
 - When everyone has answered, or the time is over, the result is shown and the next question
@@ -181,6 +187,7 @@ The **turn-based mode stays**, because players do not need to be online at the s
 opponent.
 
 **Why this change is plausible.**
+
 - It is a common feature in quiz apps. Users usually ask for it after the asynchronous mode
   already exists.
 - It keeps the goal of the product (practising languages by playing against other people).
@@ -206,6 +213,7 @@ ends. Its cohesion is high: it only handles matches (functional cohesion). Howev
 assume turns and notifications.
 
 **Alternatives analysed.**
+
 - **A. Everything in the Match Service.** The Match Service itself opens WebSocket connections,
   controls live timers and detects presence.
 - **B. New Real-Time Gateway component + `PlayMode` in the domain.** A dedicated component handles
@@ -219,6 +227,7 @@ assume turns and notifications.
 The analysis follows Khononov.
 
 **Integrations per alternative.**
+
 - **A. Everything in the Match Service.**
   - _A1, real-time policies ↔ match rules:_ the new policies (all answered → next question,
     offline too long → expire) work on the same rules as the turn-based ones and sit in the same
@@ -262,6 +271,7 @@ The analysis follows Khononov.
 > **`PlayMode`** concept (`TURN_BASED` or `REAL_TIME`) to the domain.
 
 **Justification.**
+
 1. **Strong coupling stays close (B1).** The real-time policies share the match rules and live
    next to them in the Match module.
 2. **Weak coupling across the distance (B2).** The Gateway only uses the Match module's use cases
@@ -272,12 +282,14 @@ The analysis follows Khononov.
 4. **Turn-based mode is protected.** Notifications, deadlines and match expiration do not change.
 
 **Accepted costs.**
+
 - One more component to maintain and monitor.
 - The Match Service now has two families of policies (turn-based and real-time). If they grow,
   they can be split into strategies in the code.
 - Reconnection and network failures must be handled, which was not needed before.
 
 **Open points.**
+
 - Rule for a speed-based score (the `timeNeeded` attribute of `PlayerAnswer` already allows it,
   but the rule is not defined).
 - Maximum offline time before the match expires.
@@ -303,6 +315,7 @@ The analysis follows Khononov.
 
 Today every question is multiple choice: a text and four options, one of them correct. In the new
 scenario, more **answer kinds** are added:
+
 - **Multiple choice** (as today): choose one of the options.
 - **Typed answer:** type the translation; several spellings can be accepted.
 - **Word order:** put the given words in the right order to form a sentence.
@@ -310,6 +323,7 @@ scenario, more **answer kinds** are added:
 Timer, rounds, score and turn-based play **do not change**. A round can mix kinds.
 
 **Why this change is plausible.**
+
 - The product is about practising languages. Choosing from options trains recognition only;
   typing and ordering words train active recall and grammar.
 - Language apps usually offer all of these, and more kinds follow (listening, matching pairs).
@@ -339,6 +353,7 @@ passed through the API and the use case to
 told the id of the correct option.
 
 **Alternatives analysed.**
+
 - **A. Type field and conditionals.** `Question` gets a `type` and nullable fields per kind; every
   place that needs the kind uses `switch (question.type)`.
 - **B. Answer kinds as objects (Strategy).** `Question` _has_ an `AnswerKind` (`MultipleChoice`,
@@ -351,6 +366,7 @@ told the id of the correct option.
 The analysis follows Khononov, as in 4.1.
 
 **Current state.**
+
 - _`Match` → `Question`:_ the Match only asks the question whether an answer is correct, so the
   match rules are already independent of the kind.
 - _`optionId` ↔ every layer:_ "an answer is the id of one of four options" is a primitive that
@@ -360,6 +376,7 @@ The analysis follows Khononov, as in 4.1.
   check (a rule of the kind).
 
 **Integrations per alternative.**
+
 - **A. Type field and conditionals.**
   - _A1, `Question` ↔ rules of all kinds:_ the kinds share almost nothing, but sit in one class.
   - _A2, `switch` places ↔ set of kinds:_ use cases, API and client each must know every kind; a
@@ -400,11 +417,13 @@ questions would play audio as prompts. With B the prompt becomes a second object
 > value object (Evans) instead of `optionId`.
 
 **Justification.**
+
 1. **Strong coupling stays close (B1).** Everything about a kind is in one class.
 2. **Weak coupling across the distance (B2).** A new kind does not touch the Match, its events or
    the use cases.
 
 **Accepted costs.**
+
 - More small classes, and a kind-specific answer format shared between API and client.
 - The client still changes for every kind.
 - Typed answers can be rejected for a missing spelling; the catalog must list common variants.
@@ -440,6 +459,7 @@ passed". Before, this rule was written twice: in the domain, in `Match.isOverdue
 (`status === "STARTED" && deadline !== null && now >= deadline`), and as a copy in SQL, in the
 MikroORM repository's `findOverdueIds` (`{ _status: "STARTED", _turnDeadline: { $lte: now } }`).
 This is _Duplicated Code_ (Fowler, _Refactoring_, ch. 3): the same knowledge written down twice.
+
 - A change of the rule (e.g. a grace period, paused matches, or another rule for a real-time
   `PlayMode`, see 4.1) had to be made in two places.
 - The tests could not catch a forgotten SQL change, because they use the in-memory repository,
@@ -607,6 +627,7 @@ because badges are seeded rows, not code.
 #### The pattern: selection and implementation
 
 **Pattern and rationale.** Two patterns work together. This is also specified in Martin Fowlers paper at the end as possible combination.
+
 - [_Specification_](https://martinfowler.com/apsupp/spec.pdf) (Evans, Fowler): the rule is an object
   with `isSatisfiedBy(candidate)`. Here the candidate is the player's `RewardCounts` (matches played,
   matches won, correct answers). Besides the yes/no answer, every badge condition reports its
@@ -700,6 +721,7 @@ goal edits it and nothing can be combined), and one column per rule (no nesting)
 
 A match goes through four statuses: `UPCOMING to STARTED to COMPLETED or EXPIRED`. What a player may
 do, and how the result is decided, depends on the status:
+
 - Only an upcoming match can be started.
 - Choosing a category, showing a question and answering are only allowed while the match runs.
 - Only a running match can be completed or expire.
@@ -809,6 +831,7 @@ classDiagram
   the string `"STARTED"`. This introduces more complexity in saving the states. An unknown value in the column only fails when the match is loaded.
 
 _Alternatives:_
+
 - Keep the `if`s on the status string: the least code, but the smell stays, and a new state e.g. `FORFEITED` would
   have to be added to `start`, `isOver`, `activeRound` and `winner` by hand. If a place is missed this would cause most likely a bug.
 - An exhaustive `switch` on the `MatchStatus` union with a `never` check in each method: the
@@ -823,6 +846,7 @@ Almost every use case that changes data has to run in one database transaction: 
 move is saved, or nothing is. Before Part B, each of these use cases took a `Transaction` in its
 constructor and wrapped its whole body in `this.transaction.run(async () => { ... })`. That was
 the same three lines in ten classes (see 6.7 for the exact places).
+
 - The use case classes mixed two things: the game rule they implement and the technical decision
   "this runs in a transaction".
 - Forgetting the wrapper in a new use case would not fail any test that uses the in-memory
@@ -848,6 +872,7 @@ classes unchanged apart from deleting the wrapper, and because the exception
 (`ExpireOverdueMatches`) is simply a use case that is _not_ wrapped.
 
 **Deviations from GoF.**
+
 - GoF has an abstract `Decorator` class between the component and the concrete decorators. We
   have only one decorator, so we left it out; GoF names this case ("there's no need to define an
   abstract Decorator class when you only need to add one responsibility").
@@ -909,6 +934,7 @@ classDiagram
 - **−** One more indirection when debugging a call.
 
 _Alternatives:_
+
 - **Keep `transaction.run` in every use case.** Most explicit, but it is the duplication we
   wanted to remove.
 - **A transaction middleware in the HTTP layer.** One place as well, but the event handlers and
@@ -1012,6 +1038,7 @@ the last version before the refactoring.
 | Question "fits the round": category, difficulty, not used yet in the match | [`MikroOrmQuestionRepository.pickRandom`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/infrastructure/persistence/repositories/mikro-orm-question.repository.ts#L7-L22), [`InMemoryQuestionRepository.pickRandom`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/test/support/in-memory-repositories.ts#L54-L65); [`Match.chooseCategory`](https://github.com/thielpa/DOO-2627/blob/6d72ef24c42c58a0d4019972513a0dc5fd0fb515/apps/api/src/domain/match/match.ts#L165) checks only "not used yet" |
 
 **Design consequences.**
+
 - A change of a rule (e.g. matching by skill level) has to be made in every place.
 - The tests use the in-memory repositories, so they cannot catch an SQL query that drifts apart.
 - The domain does not check what the repositories return: the match accepts questions of another
@@ -1030,6 +1057,7 @@ becomes worthwhile.
 **Implementation status: implemented** in
 [`1f736c4`](https://github.com/thielpa/DOO-2627/commit/1f736c4cd459a224ed6ff1b448462e9d086b968d),
 together with the language feature.
+
 - The three specifications are in the domain:
   [`OpenLobbyFor`](../apps/api/src/domain/matchmaking/open-lobby-for.ts),
   [`SearchingLobbyOf`](../apps/api/src/domain/matchmaking/searching-lobby-of.ts) and
@@ -1045,6 +1073,7 @@ together with the language feature.
   the specification into the query.
 
 Two points differ from the plan above:
+
 - **No common `Specification<T>`.** Each specification has a different candidate (`Lobby`,
   `Question`), and the MikroORM adapters need the typed fields (`mode`, `language`, …), not a
   generic predicate. A shared interface would have added nothing for the callers. The badge
@@ -1070,6 +1099,7 @@ distinction on a type code, here as a sequence of `if`s instead of a `switch`. B
 [`completeRound`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L314) and [`expireIfOverdue`](https://github.com/thielpa/DOO-2627/blob/92a987826d56b6a5bd9736c5b1fe08ffdf98378b/apps/api/src/domain/match/match.ts#L243).
 
 **Design consequences.**
+
 - A new status, such as `FORFEITED`, would have
   to be added to every one of these conditions. The compiler does not point out a forgotten one.
 - The rules of one status, such as "how an expired match is won", were mixed with those of the
@@ -1083,6 +1113,7 @@ We use the [State](https://refactoring.guru/design-patterns/state) variant becau
 runtime.
 
 Two deviations from the refactoring.guru mechanics, both covered by GoF's notes on State:
+
 - **No static factory on the state class.** The states create their successors (GoF: the state
   subclasses define the transitions), so value → state is only needed when loading. It lives in
   the persistence (`MatchStateType`).
@@ -1098,6 +1129,7 @@ Two deviations from the refactoring.guru mechanics, both covered by GoF's notes 
 asking the challenge to decide. The links point to commit
 [`41ef252`](https://github.com/thielpa/DOO-2627/commit/41ef2521a1fc323f806a42c8eb7d401d15193243),
 the last version before the refactoring.
+
 - [`AcceptFriendChallenge.execute`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/accept-friend-challenge.ts#L28-L35)
   and [`DeclineFriendChallenge.execute`](https://github.com/thielpa/DOO-2627/blob/41ef2521a1fc323f806a42c8eb7d401d15193243/apps/api/src/application/decline-friend-challenge.ts#L15-L22)
   read `challenge.status` and `challenge.challengedPlayerId` and check themselves whether the
@@ -1123,6 +1155,7 @@ It repeats the check "a player cannot challenge themselves" that
 already makes, with the same message. This is plain Duplicate Code.
 
 **Design consequences.**
+
 - The aggregate does not protect its own invariant. A new caller of `accept` (e.g. an admin
   action or a real-time handler, see 4.1) can let any player accept a challenge.
 - A change to who may respond (e.g. the challenger may withdraw a pending challenge) has to be
@@ -1134,6 +1167,7 @@ already makes, with the same message. This is plain Duplicate Code.
 keep them in the same place." Because only part of the method envies the other object, the page
 recommends [_Extract Method_](https://refactoring.guru/extract-method) on that part, followed by
 [_Move Method_](https://refactoring.guru/move-method) into the class whose data it uses:
+
 1. Extract the guard block of the use cases.
 2. Move it into `FriendChallenge.respond`, next to the existing pending check, which replaces the
    copies. The check order stays the same (pending first, then player), so the error responses
@@ -1153,6 +1187,7 @@ change it at runtime, as with Strategy or Visitor.
 **Implementation status: implemented** in
 [`72c29bc`](https://github.com/thielpa/DOO-2627/commit/72c29bcceaeec65ed8ba89d94e96fd30e11121b1),
 following steps 1–3.
+
 - [`FriendChallenge.accept(playerId, at)` and `decline(playerId, at)`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L70-L76)
   both call
   [`respond`](../apps/api/src/domain/matchmaking/friend-challenge.ts#L89), which checks in
@@ -1176,6 +1211,7 @@ following steps 1–3.
 refactoring, that day was a plain `"YYYY-MM-DD"` string, and every place that needed it converted
 a `Date` itself with `toISOString().slice(0, 10)`. At
 [`ffe3868`](https://github.com/thielpa/DOO-2627/commit/ffe386892406d9e4b5fddb50920396395ad8e169):
+
 - [`DailyQuest`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/gamification/quest/daily-quest.ts#L37)
   compared `match.finishedAt.toISOString().slice(0, 10)` with `validOn`, and had its own
   [`isUtcDate`](https://github.com/thielpa/DOO-2627/blob/ffe386892406d9e4b5fddb50920396395ad8e169/apps/api/src/domain/gamification/quest/daily-quest.ts#L51-L55)
@@ -1191,6 +1227,7 @@ concept with its own rules (a UTC calendar day, not a moment in time and not the
 date) is passed around as a string, and its rules are copied wherever it is used.
 
 **Design consequences.**
+
 - The difference between "the day of the quest" and "the moment a match finished" was only a
   convention. Using `toDateString()` or local time in one of the four places would count a match
   finished at 00:30 in Lisbon for the wrong day, and no type would catch it.
@@ -1201,6 +1238,7 @@ date) is passed around as a string, and its rules are copied wherever it is used
 [_Replace Data Value with Object_](https://refactoring.guru/replace-data-value-with-object): a
 small immutable value object `UtcDay` that is the only place where a day is parsed, derived from
 an instant and compared:
+
 - `UtcDay.fromString(value)` – strict `YYYY-MM-DD`, rejects dates like `2026-02-30`;
 - `UtcDay.fromInstant(date)` – the UTC day of a moment;
 - `contains(date)` – whether a moment falls on this day;
@@ -1241,6 +1279,7 @@ and reward. This is
 a new counter (e.g. "win without a wrong answer") needs a new subclass in _both_ hierarchies.
 
 **Design consequences.**
+
 - Adding a counter means two new classes that must agree on how the counter is read.
 - The quest subclasses had no behaviour of their own beyond the counter. They existed only to
   carry three constants and one line of code.
@@ -1249,6 +1288,7 @@ a new counter (e.g. "win without a wrong answer") needs a new subclass in _both_
 **Possible refactoring.** The smell page suggests removing one hierarchy by moving its behaviour
 into the other ([_Move Method_](https://refactoring.guru/move-method),
 [_Move Field_](https://refactoring.guru/move-field)). We looked at two ways:
+
 1. **`DailyQuest` holds a badge `Condition`** (e.g. `new PlayMatches(3)`), like `Badge` does. The
    quest would reuse the badge classes, and could even use `AllOf`/`AnyOf` (5.3).
 2. **Quests become data:** one concrete `DailyQuest` and a list of definitions, each naming the
@@ -1273,6 +1313,7 @@ still checks each counter separately, and the reward progress and claim tests di
 **Location and evidence.** At
 [`72c29bc`](https://github.com/thielpa/DOO-2627/commit/72c29bcceaeec65ed8ba89d94e96fd30e11121b1),
 adding one daily quest type meant changing five places:
+
 1. a new subclass such as [`PlayMatchesQuest`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/play-matches-quest.ts);
 2. the [`questType` union](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/domain/gamification/quest/daily-quest.ts#L10) in `DailyQuest`;
 3. [`DailyQuestKind`](https://github.com/thielpa/DOO-2627/blob/72c29bcceaeec65ed8ba89d94e96fd30e11121b1/apps/api/src/infrastructure/persistence/schemas/gamification/daily-quest.schema.ts#L3), a second copy of the same union in the database schema;
@@ -1283,6 +1324,7 @@ This is [_Shotgun Surgery_](https://refactoring.guru/smells/shotgun-surgery): on
 (a new quest) is spread over the domain, the application and the persistence layer.
 
 **Design consequences.**
+
 - Forgetting (4) means the quest is never created; forgetting (5) means existing rows of that type
   cannot be loaded. Neither is caught by the compiler, because the factories are separate lists.
 - The two unions (2) and (3) can drift apart.
@@ -1296,6 +1338,7 @@ it. Most of this follows from the refactoring in 6.5.
 **Implementation status: implemented** in
 [`6d72ef2`](https://github.com/thielpa/DOO-2627/commit/6d72ef24c42c58a0d4019972513a0dc5fd0fb515),
 together with 6.5.
+
 - [`DAILY_QUEST_DEFINITIONS`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L18-L40)
   is the one list. [`DailyQuestKind`](../apps/api/src/domain/gamification/quest/daily-quest.ts#L7)
   is defined once in the domain and the schema imports it.
@@ -1331,6 +1374,7 @@ The same pattern was in `AcceptFriendChallenge`, `DeclineFriendChallenge`, `Answ
 same technical policy copied into every class.
 
 **Design consequences.**
+
 - Every new use case had to remember the wrapper; forgetting it is not caught by the in-memory
   tests.
 - Each use case depended on `Transaction` only for this wrapper, and its body was indented one
@@ -1354,6 +1398,7 @@ decorator itself.
 
 **Location and evidence.** [`Match`](../apps/api/src/domain/match/match.ts#L31-L33) has three
 fields that only mean something in one or two states:
+
 - `_startedAt` and `_turnDeadline` are `null` until the match starts and `_turnDeadline` is set back
   to `null` when it ends ([`match.ts#L263-L264`](../apps/api/src/domain/match/match.ts#L263-L264),
   [`#L320`](../apps/api/src/domain/match/match.ts#L320));
@@ -1368,6 +1413,7 @@ that it is set:
 the time and only used in some situations.
 
 **Design consequences.**
+
 - The type `string | null` does not say _when_ the value is there; the `as string` cast hides a
   possible `null` instead of the compiler checking it.
 - Anyone reading `Match` has to know the state machine (5.4) to know which fields are valid.
@@ -1382,6 +1428,7 @@ the cast disappears. The persistence adapter
 would rebuild the state from the status column _and_ the extra columns.
 
 **Implementation status: open.** We did not do this in Part B, for two reasons:
+
 - `MatchStateType` currently maps one column to one state. Rebuilding a state from several
   columns needs a different mapping in the
   [`Match` schema](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L47-L53),
