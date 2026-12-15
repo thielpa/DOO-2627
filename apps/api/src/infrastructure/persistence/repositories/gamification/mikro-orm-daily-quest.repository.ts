@@ -47,6 +47,10 @@ function dateFromUtcDay(validOn: string): Date {
 }
 
 function toDomain(record: DailyQuestRecord): DailyQuest {
-  const validOn = UtcDay.fromInstant(record.validOn).toString();
+  // Postgres returns a `date` column as a "YYYY-MM-DD" string, not as a Date.
+  const validOn =
+    typeof record.validOn === "string"
+      ? UtcDay.fromString(record.validOn).toString()
+      : UtcDay.fromInstant(record.validOn).toString();
   return DailyQuest.create(record.id, record.questType, validOn);
 }
