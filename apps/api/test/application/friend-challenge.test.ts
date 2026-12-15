@@ -11,9 +11,9 @@ import {
   InMemoryPlayerRepository,
 } from "../support/in-memory-repositories";
 
-const challenger = Player.create("00000000-0000-4000-8000-000000000001", "alice", "hash-a");
-const challenged = Player.create("00000000-0000-4000-8000-000000000002", "bob", "hash-b");
-const carol = Player.create("00000000-0000-4000-8000-000000000003", "carol", "hash-c");
+const challenger = Player.create("00000000-0000-4000-8000-000000000001", "alice", "hash-a", "DE");
+const challenged = Player.create("00000000-0000-4000-8000-000000000002", "bob", "hash-b", "DE");
+const carol = Player.create("00000000-0000-4000-8000-000000000003", "carol", "hash-c", "DE");
 
 function setup() {
   let now = new Date("2026-11-15T12:00:00Z");

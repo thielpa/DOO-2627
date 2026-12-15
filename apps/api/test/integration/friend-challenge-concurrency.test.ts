@@ -55,11 +55,13 @@ describe("FriendChallenge PostgreSQL concurrency", () => {
       crypto.randomUUID(),
       `integration-alice-${pairId}`,
       "unused-hash",
+      "DE",
     );
     const challenged = Player.create(
       crypto.randomUUID(),
       `integration-bob-${pairId}`,
       "unused-hash",
+      "DE",
     );
     await players.save(challenger);
     await players.save(challenged);

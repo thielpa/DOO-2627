@@ -18,6 +18,7 @@ const question = new Question(
     new AnswerOption("c", "cheese", false),
     new AnswerOption("d", "milk", false),
   ]),
+  "DE",
 );
 
 describe("Question", () => {

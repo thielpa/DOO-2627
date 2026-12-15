@@ -6,7 +6,7 @@ const start = new Date("2026-01-01T00:00:00Z");
 const at = (ms: number) => new Date(start.getTime() + ms);
 
 function newMatch() {
-  return Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
+  return Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", "DE", {
     turnTimeoutMs: TURN_TIMEOUT_MS,
   });
 }

@@ -41,9 +41,18 @@ describe("AuthenticatePlayer", () => {
     expect(hashed).toEqual(["secret"]);
   });
 
+  it("starts a new Player in German", async () => {
+    const players = new InMemoryPlayerRepository();
+    const authenticate = new AuthenticatePlayer(players, fakeHasher().hasher);
+
+    await authenticate.execute({ username: "alice", password: "secret" });
+
+    expect((await players.byUsername("alice"))?.activeLanguage).toBe("DE");
+  });
+
   it("authenticates an existing Player with the correct password without hashing", async () => {
     const players = new InMemoryPlayerRepository();
-    const player = Player.create("player-1", "alice", "argon:secret");
+    const player = Player.create("player-1", "alice", "argon:secret", "DE");
     await players.save(player);
     const { hasher, hashed, verified } = fakeHasher();
     const authenticate = new AuthenticatePlayer(players, hasher);
@@ -58,7 +67,7 @@ describe("AuthenticatePlayer", () => {
 
   it("treats username casing as equivalent and preserves the stored display spelling", async () => {
     const players = new InMemoryPlayerRepository();
-    await players.save(Player.create("player-1", "Alice", "argon:secret"));
+    await players.save(Player.create("player-1", "Alice", "argon:secret", "DE"));
     const { hasher } = fakeHasher();
     const authenticate = new AuthenticatePlayer(players, hasher);
 
@@ -69,7 +78,7 @@ describe("AuthenticatePlayer", () => {
   });
 
   it("uses the saved account if a concurrent first login wins username creation", async () => {
-    const racedPlayer = Player.create("player-1", "Alice", "argon:secret");
+    const racedPlayer = Player.create("player-1", "Alice", "argon:secret", "DE");
     const players = {
       byUsername: async () => racedPlayer,
       byId: async () => null,
@@ -85,7 +94,7 @@ describe("AuthenticatePlayer", () => {
   });
 
   it("does not authenticate with a different password after a concurrent username creation", async () => {
-    const racedPlayer = Player.create("player-1", "Alice", "argon:secret");
+    const racedPlayer = Player.create("player-1", "Alice", "argon:secret", "DE");
     const players = {
       byUsername: async () => racedPlayer,
       byId: async () => null,
@@ -102,7 +111,7 @@ describe("AuthenticatePlayer", () => {
 
   it("rejects an incorrect password with a generic authentication error", async () => {
     const players = new InMemoryPlayerRepository();
-    await players.save(Player.create("player-1", "alice", "argon:secret"));
+    await players.save(Player.create("player-1", "alice", "argon:secret", "DE"));
     const { hasher } = fakeHasher();
     const authenticate = new AuthenticatePlayer(players, hasher);
 

@@ -58,7 +58,6 @@ describe("repository selection specifications", () => {
   });
 
   it("stores language on categories", () => {
-    expect(new Category("food", "Food").language).toBe("DE");
     expect(new Category("en-food", "Food", "EN").language).toBe("EN");
   });
 });

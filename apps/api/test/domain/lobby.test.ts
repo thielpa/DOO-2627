@@ -5,7 +5,7 @@ const now = new Date("2026-01-01");
 
 describe("Lobby", () => {
   it("opens searching with the first player", () => {
-    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now);
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
 
     expect(lobby.status).toBe("SEARCHING");
     expect(lobby.players).toEqual(["alice"]);
@@ -13,11 +13,11 @@ describe("Lobby", () => {
   });
 
   it("cannot be opened for game modes that are not supported yet", () => {
-    expect(() => Lobby.open("l1", "TEAMS", "alice", now)).toThrow(DomainError);
+    expect(() => Lobby.open("l1", "TEAMS", "alice", now, "DE")).toThrow(DomainError);
   });
 
   it("becomes ready when a second player joins", () => {
-    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now);
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
     lobby.join("bob");
 
     expect(lobby.status).toBe("READY");
@@ -25,20 +25,20 @@ describe("Lobby", () => {
   });
 
   it("does not let a player join their own lobby", () => {
-    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now);
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
 
     expect(() => lobby.join("alice")).toThrow(DomainError);
   });
 
   it("does not let a third player join", () => {
-    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now);
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
     lobby.join("bob");
 
     expect(() => lobby.join("carol")).toThrow(DomainError);
   });
 
   it("starts a match only once and only when ready", () => {
-    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now);
+    const lobby = Lobby.open("l1", "SOLO_RANDOM", "alice", now, "DE");
     expect(() => lobby.start("m1")).toThrow(DomainError);
 
     lobby.join("bob");
