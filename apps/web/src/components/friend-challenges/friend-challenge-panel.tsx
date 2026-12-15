@@ -43,6 +43,8 @@ export function FriendChallengePanel() {
   const challenges = useQuery({
     queryKey: ["friend-challenges"],
     queryFn: () => unwrap(api.api["friend-challenges"].$get()),
+    // New invitations and answers to your own show up without a reload.
+    refetchInterval: 5000,
   });
   const refreshLists = () => queryClient.invalidateQueries({ queryKey: ["friend-challenges"] });
 
