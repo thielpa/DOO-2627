@@ -1,6 +1,9 @@
 import { isLanguage, type Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 
+/** A new Player plays in German until they choose another language. */
+export const NEW_PLAYER_LANGUAGE: Language = "DE";
+
 export const USERNAME_MAX_LENGTH = 30;
 
 function isValidUsername(username: string): boolean {
@@ -22,14 +25,14 @@ export class Player {
     private readonly _id: string,
     private readonly _username: string,
     private readonly _passwordHash: string,
-    private _activeLanguage: Language = "DE",
+    private _activeLanguage: Language,
   ) {}
 
   static create(
     id: string,
     username: string,
     passwordHash: string,
-    activeLanguage: Language = "DE",
+    activeLanguage: Language,
   ): Player {
     if (id.length === 0) {
       throw new DomainError("CONFLICT", "Player ID cannot be empty");

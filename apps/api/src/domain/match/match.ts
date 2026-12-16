@@ -16,7 +16,6 @@ export const DEFAULT_TURN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 export interface MatchOptions {
   roundCount?: number;
-  language?: Language;
   /** How long a player has for their turn before they lose the match. */
   turnTimeoutMs?: number;
 }
@@ -51,10 +50,10 @@ export class Match {
     mode: GameMode,
     difficulty: Difficulty,
     scoringMode: ScoringMode,
+    language: Language,
     {
       roundCount = DEFAULT_ROUND_COUNT,
       turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS,
-      language = "DE",
     }: MatchOptions = {},
   ): Match {
     if (players[0] === players[1]) {

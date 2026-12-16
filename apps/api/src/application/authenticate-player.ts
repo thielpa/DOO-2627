@@ -1,4 +1,4 @@
-import { DomainError, Player, type PlayerRepository } from "../domain";
+import { DomainError, NEW_PLAYER_LANGUAGE, Player, type PlayerRepository } from "../domain";
 import type { PasswordHasher } from "./password-hasher";
 
 export class AuthenticationError extends Error {
@@ -35,7 +35,7 @@ export class AuthenticatePlayer {
     }
 
     const passwordHash = await this.passwordHasher.hash(password);
-    const player = Player.create(crypto.randomUUID(), username, passwordHash);
+    const player = Player.create(crypto.randomUUID(), username, passwordHash, NEW_PLAYER_LANGUAGE);
     try {
       await this.players.save(player);
     } catch (error) {

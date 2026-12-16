@@ -168,7 +168,7 @@ describe("subscription on the event dispatcher", () => {
     const { useCases, matches } = inMemoryUseCases([], [], {
       now: () => new Date("2026-01-03T00:00:00Z"),
     });
-    const overdue = Match.create("m1", [alice, bob], "SOLO_RANDOM", "EASY", "RANKED");
+    const overdue = Match.create("m1", [alice, bob], "SOLO_RANDOM", "EASY", "RANKED", "DE");
     overdue.start(started);
     await matches.save(overdue);
 

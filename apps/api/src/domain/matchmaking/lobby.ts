@@ -17,21 +17,15 @@ export class Lobby {
     private _status: LobbyStatus,
     private readonly _players: string[],
     private readonly _createdAt: Date,
+    private _language: Language,
     private _matchId: string | null = null,
-    private _language: Language = "DE",
   ) {}
 
-  static open(
-    id: string,
-    mode: GameMode,
-    playerId: string,
-    now: Date,
-    language: Language = "DE",
-  ): Lobby {
+  static open(id: string, mode: GameMode, playerId: string, now: Date, language: Language): Lobby {
     if (!SUPPORTED_MODES.includes(mode)) {
       throw new DomainError("NOT_ALLOWED", `Game mode ${mode} is not supported yet`);
     }
-    return new Lobby(id, mode, "SEARCHING", [playerId], now, null, language);
+    return new Lobby(id, mode, "SEARCHING", [playerId], now, language);
   }
 
   get id(): string {

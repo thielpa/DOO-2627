@@ -91,7 +91,7 @@ async function idOf(player: string): Promise<string> {
 /** One question of each kind, enough for one round. */
 function mixedQuestions(categoryId: string): Question[] {
   const question = (id: string, kind: Question["type"]) =>
-    new Question(id, categoryId, id, "EASY", kind);
+    new Question(id, categoryId, id, "EASY", kind, "DE");
   return [
     question(
       "choice",
@@ -502,7 +502,7 @@ describe("match", () => {
   });
 
   it("plays a round that mixes all kinds of questions", async () => {
-    const words = new Category("words", "Words");
+    const words = new Category("words", "Words", "DE");
     ({ useCases } = inMemoryUseCases([words], mixedQuestions(words.id), { now: () => now }));
     app = createApp({ useCases });
     const matchId = await startMatch();

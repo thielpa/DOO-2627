@@ -43,7 +43,12 @@ function makeRepository(seed: Player[] = []) {
 
 describe("MikroOrmPlayerRepository", () => {
   it("persists a player and flushes the EntityManager", async () => {
-    const player = Player.create("00000000-0000-4000-8000-000000000001", "alice", "argon-hash");
+    const player = Player.create(
+      "00000000-0000-4000-8000-000000000001",
+      "alice",
+      "argon-hash",
+      "DE",
+    );
     const { repository, persisted, flushed } = makeRepository();
 
     await repository.save(player);
@@ -53,7 +58,12 @@ describe("MikroOrmPlayerRepository", () => {
   });
 
   it("finds a player by ID and preserves the password hash", async () => {
-    const player = Player.create("00000000-0000-4000-8000-000000000001", "alice", "argon-hash");
+    const player = Player.create(
+      "00000000-0000-4000-8000-000000000001",
+      "alice",
+      "argon-hash",
+      "DE",
+    );
     const { repository } = makeRepository([player]);
 
     const found = await repository.byId(player.id);
@@ -63,14 +73,24 @@ describe("MikroOrmPlayerRepository", () => {
   });
 
   it("finds a player by username without regard to case", async () => {
-    const player = Player.create("00000000-0000-4000-8000-000000000001", "alice", "argon-hash");
+    const player = Player.create(
+      "00000000-0000-4000-8000-000000000001",
+      "alice",
+      "argon-hash",
+      "DE",
+    );
     const { repository } = makeRepository([player]);
 
     expect(await repository.byUsername("ALICE")).toBe(player);
   });
 
   it("finds several players by ID in one query", async () => {
-    const player = Player.create("00000000-0000-4000-8000-000000000001", "alice", "argon-hash");
+    const player = Player.create(
+      "00000000-0000-4000-8000-000000000001",
+      "alice",
+      "argon-hash",
+      "DE",
+    );
     let query: unknown;
     const em = {
       find: async (_entity: unknown, where: unknown) => {
@@ -93,7 +113,12 @@ describe("MikroOrmPlayerRepository", () => {
   });
 
   it("maps only the case-insensitive username index violation to CONFLICT", async () => {
-    const player = Player.create("00000000-0000-4000-8000-000000000001", "Alice", "argon-hash");
+    const player = Player.create(
+      "00000000-0000-4000-8000-000000000001",
+      "Alice",
+      "argon-hash",
+      "DE",
+    );
     const uniqueError = new UniqueConstraintViolationException(
       Object.assign(new Error("duplicate key"), { constraint: PLAYER_USERNAME_UNIQUE_INDEX }),
     );
@@ -108,7 +133,12 @@ describe("MikroOrmPlayerRepository", () => {
   });
 
   it("propagates unrelated persistence errors unchanged", async () => {
-    const player = Player.create("00000000-0000-4000-8000-000000000001", "Alice", "argon-hash");
+    const player = Player.create(
+      "00000000-0000-4000-8000-000000000001",
+      "Alice",
+      "argon-hash",
+      "DE",
+    );
     const failure = new Error("database unavailable");
     const em = {
       persist: () => ({ flush: async () => Promise.reject(failure) }),

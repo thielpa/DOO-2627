@@ -161,7 +161,7 @@ describe("HTTP authentication", () => {
 
   it("keeps health and category routes public", async () => {
     expect((await app.request("/api/health")).status).toBe(200);
-    expect((await app.request("/api/categories")).status).toBe(200);
+    expect((await app.request("/api/categories?language=DE")).status).toBe(200);
   });
 
   it("rejects missing, invalid, and expired sessions on protected routes", async () => {
