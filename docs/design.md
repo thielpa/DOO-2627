@@ -661,28 +661,29 @@ Notification Interface. In the new scenario the **Notification** bounded context
 **Why this change is plausible.**
 
 - Matches are played turn by turn, and the players do not need to be online at the same time (see
-  1). A player has 24 hours for a turn (`TURN_DEADLINE_HOURS`); after that, the expiry job ends
-  the match and the player loses (`MatchExpired` with `missedByPlayerId`). Without a notification,
+  1). A player has 24 hours for a turn (`TURN_DEADLINE_HOURS`). After that, the expiry job ends
+  the match: the player who missed the deadline loses, unless nobody has answered yet
+  (`MatchExpired` with `missedByPlayerId`). Without a notification,
   a player can lose a match only because they did not know it was their turn.
 - The component diagram of iteration 1 already has an external Notification Provider for e-mail
   or push. So new channels are expected, and the context must accept them without changing the
   rules that decide who is notified.
-- The Match context is owned by another team member, so the contract between both contexts must be
-  explicit and small.
+- The Match and Notification contexts must be able to change independently, so the contract
+  between them must be explicit and small.
 
 **Parts of the system affected.** Traced through the domain model and the components:
 
-| Part                                                                                    | Change                                                                                                                                                                       |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Match`, `Round`, `PlayerAnswer`                                                        | None. `Match` already raises `TurnPassed`, `MatchCompleted` and `MatchExpired` (#17). `Round` and `PlayerAnswer` are not read: the events carry what the notifications need. |
-| `Lobby`, `FriendChallenge`, `Player`, `Category`, `Question`                            | None. Notification refers to players and matches by ID only, and does not show category or question data.                                                                    |
-| `Score`, `RewardProgress` (Gamification)                                                | None. Gamification subscribes to the same events on its own; the two contexts do not know each other.                                                                        |
-| Event contract (`domain/shared/events`)                                                 | None. The handlers read only `eventId`, `matchId`, `playerIds`, `winnerId`, `missedByPlayerId` and, for a turn, `fromPlayerId`, `toPlayerId`, `roundNumber` and `deadline`.  |
-| New: `Notification` (aggregate root), `Delivery`, `NotificationType`, `DeliveryChannel` | New Notification context: domain, three handlers, relay job, `DeliverySender` port and `InAppSender`, repository.                                                            |
-| Composition root (`main.ts`)                                                            | Three subscriptions to the event dispatcher and the start of the relay job.                                                                                                  |
-| Backend API (HTTP)                                                                      | New routes `GET /api/notifications` and `POST /api/notifications/:id/read`.                                                                                                  |
-| Client (React Web App)                                                                  | New bell component, polling hook (`useNotifications`) and a link in the header.                                                                                              |
-| Database                                                                                | New tables `notification` and `notification_delivery`; no change to existing tables.                                                                                         |
+| Part                                                                                    | Change                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Match`, `Round`, `PlayerAnswer`                                                        | None. `Match` already raises `TurnPassed`, `MatchCompleted` and `MatchExpired`. `Round` and `PlayerAnswer` are not read: the events carry what the notifications need.      |
+| `Lobby`, `FriendChallenge`, `Player`, `Category`, `Question`                            | None. Notification refers to players and matches by ID only, and does not show category or question data.                                                                   |
+| `Score`, `RewardProgress` (Gamification)                                                | None. Gamification subscribes to the same events on its own; the two contexts do not know each other.                                                                       |
+| Event contract (`domain/shared/events`)                                                 | None. The handlers read only `eventId`, `matchId`, `playerIds`, `winnerId`, `missedByPlayerId` and, for a turn, `fromPlayerId`, `toPlayerId`, `roundNumber` and `deadline`. |
+| New: `Notification` (aggregate root), `Delivery`, `NotificationType`, `DeliveryChannel` | New Notification context: domain, three handlers, relay job, `DeliverySender` port and `InAppSender`, repository.                                                           |
+| Composition root (`main.ts`)                                                            | Three subscriptions to the event dispatcher and the start of the relay job.                                                                                                 |
+| Backend API (HTTP)                                                                      | New routes `GET /api/notifications` and `POST /api/notifications/:id/read`.                                                                                                 |
+| Client (React Web App)                                                                  | New bell component, polling hook (`useNotifications`) and a link in the header.                                                                                             |
+| Database                                                                                | New tables `notification` and `notification_delivery`; no change to existing tables.                                                                                        |
 
 **Situation before the change.** There was no notification code. The component diagram of
 iteration 1 only had `<<use>>` arrows from Match and Social to an external Notification Interface,
@@ -720,12 +721,11 @@ The analysis follows Khononov, as in 4.1.
 - **B. Notification context with outbox and polling.**
   - _B1, `notifyOnTurnPassed`, `notifyOnMatchCompleted`, `notifyOnMatchExpired` → events in
     `domain/shared/events`._ **Strength:** contract. The handlers read only the event fields listed
-    in "Parts of the system affected", never `Match`, `Round` or the game rules; the Biome rule for
-    `domain/notification` and `application/notification` fails the build if they import Match or
-    Matchmaking code. **Distance:** another module in the same deployable. **Volatility:** low.
-    `TurnPassed`, `MatchCompleted` and `MatchExpired` exist since #17; the only later change added
-    `difficulty` and `scoringMode` for Gamification (#20), which the handlers did not notice. Weak
-    and stable over a module boundary: loose coupling.
+    in "Parts of the system affected", never `Match`, `Round` or the game rules. **Distance:**
+    another module in the same deployable. **Volatility:** low. `TurnPassed`, `MatchCompleted` and
+    `MatchExpired` existed before the Notification context; the only later change added
+    `difficulty` and `scoringMode` for Gamification, which the handlers did not notice. Weak and
+    stable over a module boundary: loose coupling.
   - _B2, `NotificationRecorder` ↔ `Notification`, `Delivery` and the `notification_delivery`
     outbox._ **Strength:** functional. Who is told what (`Notification.create`) and the state of
     each delivery (`PENDING` → `SENT` or `FAILED`) change together. **Distance:** the same module
@@ -792,8 +792,7 @@ arrows), because no notification code existed.
 1. **Strong coupling stays close (B2).** The rules for recipients and the delivery state change
    together, and they are in one module.
 2. **Weak coupling across the distance (B1, B4).** Notification depends only on the event contract
-   and the client only on a small REST interface. The Biome rule of
-   [D6](decisions/notification.md) makes this a CI check.
+   and the client only on a small REST interface.
 3. **The volatile parts are contained (B3, B4).** A new channel is a new adapter behind
    `DeliverySender`; a new transport for the client changes only `useNotifications` and the route.
    Neither change reaches the Match context.
@@ -826,10 +825,7 @@ Evans, _Domain-Driven Design_) that the Match context publishes through the
 [`InProcessEventDispatcher`](../apps/api/src/infrastructure/events/in-process-event-dispatcher.ts#L18-L24).
 `Notification` is an _Aggregate_ with its `Delivery` rows, stored by a _Repository_
 ([Fowler, Aggregate](https://martinfowler.com/bliki/DDD_Aggregate.html);
-[Fowler, Repository](https://martinfowler.com/eaaCatalog/repository.html)), as in 2.2. A Biome lint
-rule keeps the contexts apart: the Notification context may import only the shared event types
-(see the `noRestrictedImports` overrides in [`biome.json`](../biome.json)). This is a lint rule,
-not a design pattern.
+[Fowler, Repository](https://martinfowler.com/eaaCatalog/repository.html)), as in 2.2.
 
 **Accepted costs.**
 
@@ -850,7 +846,7 @@ not a design pattern.
 
 | Decision                                                                              | Where it appears                                        |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `Notification`, `Delivery`, `NotificationType`, `DeliveryChannel`, `DeliveryStatus`   | `DomainModel.drawio` (package Notification)             |
+| `Notification`, `Delivery`, `NotificationType`, `DeliveryChannel`                     | `DomainModel.drawio` (package Notification)             |
 | Notification Service (handlers, repository / outbox, message relay, `DeliverySender`) | `ComponentDiagram.drawio`                               |
 | Match → events → Notification handlers → outbox → relay                               | `ComponentDiagram.drawio`                               |
 | Web client → `GET /api/notifications`, `POST /api/notifications/:id/read`             | `ComponentDiagram.drawio` (Notifications API interface) |
