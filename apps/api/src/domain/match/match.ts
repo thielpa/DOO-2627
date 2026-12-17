@@ -16,7 +16,6 @@ export const DEFAULT_TURN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 export interface MatchOptions {
   roundCount?: number;
-  language?: Language;
   /** How long a player has for their turn before they lose the match. */
   turnTimeoutMs?: number;
 }
@@ -51,10 +50,10 @@ export class Match {
     mode: GameMode,
     difficulty: Difficulty,
     scoringMode: ScoringMode,
+    language: Language,
     {
       roundCount = DEFAULT_ROUND_COUNT,
       turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS,
-      language = "DE",
     }: MatchOptions = {},
   ): Match {
     if (players[0] === players[1]) {
@@ -278,9 +277,13 @@ export class Match {
     return this._rounds.reduce((sum, round) => sum + round.correctCount(playerId), 0);
   }
 
+  /**
+   * The opponent's results of a round are shown once both players finished it: earlier, the
+   * second player could learn from them, and the first would see a count that is not final.
+   */
   visibleOpponentCorrectCount(round: ReadonlyRound, viewerId: string): number | null {
     const opponentId = this.opponentOf(viewerId);
-    return this.isOver() || round.isRevealedTo(viewerId) ? round.correctCount(opponentId) : null;
+    return this.isOver() || round.status === "COMPLETED" ? round.correctCount(opponentId) : null;
   }
 
   visibleOpponentScore(viewerId: string): number {

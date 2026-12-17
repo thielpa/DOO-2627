@@ -7,10 +7,9 @@ import { requireSession } from "../session-auth";
 import { UUID_PATTERN } from "../uuid";
 
 const inviteBody = validator("json", (body: { username?: unknown }) => {
-  if (typeof body?.username !== "string" || body.username.length === 0) {
-    throw new HTTPException(400, { message: "username is required" });
-  }
-  return { username: body.username };
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  if (username.length === 0) throw new HTTPException(400, { message: "username is required" });
+  return { username };
 });
 
 function challengeIdOf(id: string): string {

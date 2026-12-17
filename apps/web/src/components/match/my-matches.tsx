@@ -90,7 +90,8 @@ function MatchListItem({ match }: { match: MatchSummary }) {
       className="flex flex-wrap items-center justify-between gap-2 rounded border border-gray-200 p-3 hover:bg-gray-50"
     >
       <span>
-        You <strong>{match.yourScore}</strong> : <strong>{match.opponentScore}</strong> Opponent
+        You <strong>{match.yourScore}</strong> : <strong>{match.opponentScore}</strong>{" "}
+        {match.opponentUsername}
         {match.startedAt && (
           <span className="ml-3 text-sm text-gray-500">
             {new Date(match.startedAt).toLocaleString()}

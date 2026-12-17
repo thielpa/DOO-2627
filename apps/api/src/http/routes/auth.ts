@@ -8,15 +8,12 @@ import { requireSession } from "../session-auth";
 import { SESSION_COOKIE_NAME, sessionCookieOptions } from "../session-cookie";
 
 const loginBody = validator("json", (body: { username?: unknown; password?: unknown }) => {
-  if (
-    typeof body?.username !== "string" ||
-    body.username.length === 0 ||
-    typeof body.password !== "string" ||
-    body.password.length === 0
-  ) {
+  // Spaces around a username are a typing slip, not part of the name.
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  if (username.length === 0 || typeof body.password !== "string" || body.password.length === 0) {
     throw new HTTPException(400, { message: "username and password are required" });
   }
-  return { username: body.username, password: body.password };
+  return { username, password: body.password };
 });
 
 export const authRoutes = (useCases: UseCases) =>

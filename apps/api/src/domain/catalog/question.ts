@@ -14,7 +14,7 @@ export class Question {
     readonly text: string,
     readonly difficulty: Difficulty,
     readonly type: QuestionType,
-    readonly language: Language = "DE",
+    readonly language: Language,
   ) {}
 
   get timeLimitMs(): number {

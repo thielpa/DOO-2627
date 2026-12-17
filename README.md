@@ -30,6 +30,13 @@ You can send friend requests, challenge friends to a game, invite them to your t
 
 Anyone learning a language who wants short, playful practice sessions instead of boring drills, whether alone, with friends, or with classmates.
 
+## What is built so far
+
+Random 1vs1 matches and friend challenges, German and English questions (multiple choice, typed
+answers, word order), turn deadlines, badges, daily quests and the leaderboard. Teams,
+tournaments, choosing the difficulty, notifications, friend requests and sharing results are
+not built yet.
+
 ## Development
 
 Requirements: [Bun](https://bun.sh) and Docker.
@@ -91,6 +98,18 @@ Notifications API (session required, mounted at `/api/notifications`):
   `PENDING` (not yet sent by the relay, so not in the list) can be marked read by its owner.
 
 Database migrations: `bun run --filter @languageduel/api orm migration:create` / `migration:up`.
+
+A database seeded before the question types were added (#27) still has questions in the old
+format, and choosing a German category then fails. Replace the catalog with
+`cd apps/api && bun run seed --reset` (this also deletes lobbies and matches).
+
+The integration tests need their own database. Create it once and point the tests to it:
+
+```sh
+docker compose exec postgres createdb -U languageduel languageduel_friend_challenge_test
+export FRIEND_CHALLENGE_TEST_DATABASE_URL=postgres://languageduel:languageduel@localhost:5432/languageduel_friend_challenge_test
+bun run test
+```
 
 To try a match locally, open the web app in a normal and a private browser window: each window
 plays as its own player.

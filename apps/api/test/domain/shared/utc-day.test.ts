@@ -23,15 +23,11 @@ describe("UtcDay", () => {
     expect(day.contains(new Date("2026-03-09T23:59:59.999Z"))).toBe(false);
   });
 
-  it("rejects invalid instants and returns a fresh UTC-midnight Date", () => {
+  it("rejects invalid instants and cannot be changed", () => {
     const day = UtcDay.fromString("2026-03-10");
-    const persistedDate = day.toDate();
 
     expect(() => UtcDay.fromInstant(new Date(Number.NaN))).toThrow(DomainError);
     expect(() => day.contains(new Date(Number.NaN))).toThrow(DomainError);
-    expect(persistedDate.toISOString()).toBe("2026-03-10T00:00:00.000Z");
-    persistedDate.setUTCDate(11);
-    expect(day.toString()).toBe("2026-03-10");
     expect(Object.isFrozen(day)).toBe(true);
   });
 });

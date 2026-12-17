@@ -57,14 +57,6 @@ export class Round {
     );
   }
 
-  /**
-   * Whether the opponent's results of this round may be shown to the player: only once the
-   * player has answered all questions themselves, so they can't learn anything beforehand.
-   */
-  isRevealedTo(playerId: string): boolean {
-    return this.hasAnsweredAll(playerId);
-  }
-
   answeredCount(playerId: string): number {
     return this._answers.filter((a) => a.playerId === playerId).length;
   }

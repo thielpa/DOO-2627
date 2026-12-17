@@ -2,7 +2,7 @@ import type { Language } from "../catalog/language";
 import { DomainError } from "../shared/domain-error";
 import type { GameMode } from "./game-mode";
 
-export type LobbyStatus = "SEARCHING" | "READY" | "STARTED";
+export type LobbyStatus = "SEARCHING" | "READY" | "STARTED" | "CANCELLED";
 
 const PLAYERS_PER_LOBBY = 2;
 // Lobbies for friends, teams and tournaments need invitations and teams, which don't exist yet.
@@ -17,21 +17,15 @@ export class Lobby {
     private _status: LobbyStatus,
     private readonly _players: string[],
     private readonly _createdAt: Date,
+    private _language: Language,
     private _matchId: string | null = null,
-    private _language: Language = "DE",
   ) {}
 
-  static open(
-    id: string,
-    mode: GameMode,
-    playerId: string,
-    now: Date,
-    language: Language = "DE",
-  ): Lobby {
+  static open(id: string, mode: GameMode, playerId: string, now: Date, language: Language): Lobby {
     if (!SUPPORTED_MODES.includes(mode)) {
       throw new DomainError("NOT_ALLOWED", `Game mode ${mode} is not supported yet`);
     }
-    return new Lobby(id, mode, "SEARCHING", [playerId], now, null, language);
+    return new Lobby(id, mode, "SEARCHING", [playerId], now, language);
   }
 
   get id(): string {
@@ -85,6 +79,17 @@ export class Lobby {
     if (this._players.length === PLAYERS_PER_LOBBY) {
       this._status = "READY";
     }
+  }
+
+  /** The waiting player stops searching; a lobby that found an opponent cannot be cancelled. */
+  cancel(playerId: string): void {
+    if (!this.isParticipant(playerId)) {
+      throw new DomainError("NOT_ALLOWED", "Player is not part of this lobby");
+    }
+    if (this._status !== "SEARCHING") {
+      throw new DomainError("CONFLICT", "Lobby is not searching for players");
+    }
+    this._status = "CANCELLED";
   }
 
   start(matchId: string): void {

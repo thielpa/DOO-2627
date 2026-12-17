@@ -26,6 +26,7 @@ const question = (id: string) =>
       new AnswerOption("x", "wrong", false),
       new AnswerOption("y", "wrong", false),
     ]),
+    "DE",
   );
 const OK: Answer = { kind: "MULTIPLE_CHOICE", optionId: "ok" };
 
@@ -36,7 +37,7 @@ const start = new Date("2026-01-01T00:00:00Z");
 const at = (ms: number) => new Date(start.getTime() + ms);
 
 function newMatch() {
-  const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
+  const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", "DE", {
     turnTimeoutMs: TURN_TIMEOUT_MS,
   });
   match.start(start);
@@ -76,19 +77,14 @@ function playRound(match: Match, isCorrectByPlayer: Record<string, boolean>, now
 const typesOf = (events: MatchEvent[]) => events.map((e) => e.type);
 
 describe("Match", () => {
-  it("keeps existing matches German by default and stores an explicitly selected language", () => {
-    expect(Match.create("german", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED").language).toBe(
-      "DE",
-    );
+  it("is played in the language it is created with", () => {
     expect(
-      Match.create("english", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
-        language: "EN",
-      }).language,
+      Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", "EN").language,
     ).toBe("EN");
   });
 
   it("is upcoming until it is started", () => {
-    const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
+    const match = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", "DE");
 
     expect(match.status).toBe("UPCOMING");
     expect(match.startedAt).toBeNull();
@@ -99,7 +95,7 @@ describe("Match", () => {
 
   it("needs at least one round and a positive turn time limit", () => {
     const create = (roundCount: number, turnTimeoutMs?: number) => () =>
-      Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", {
+      Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", "DE", {
         roundCount,
         turnTimeoutMs,
       });
@@ -224,6 +220,21 @@ describe("Match", () => {
     answerAll(match, "bob", false);
     expect(match.visibleOpponentCorrectCount(round, "bob")).toBe(QUESTIONS_PER_ROUND);
     expect(match.visibleOpponentScore("bob")).toBe(QUESTIONS_PER_ROUND);
+  });
+
+  it("hides the opponent's results from the chooser until the opponent finished the round", () => {
+    const match = newMatch();
+    match.chooseCategory("alice", "food", questionsOf(1), start);
+    answerAll(match, "alice", true);
+    const round = match.rounds[0];
+    if (!round) throw new Error("no round");
+
+    expect(match.visibleOpponentCorrectCount(round, "alice")).toBeNull();
+    showAndAnswer(match, "bob", true);
+    expect(match.visibleOpponentCorrectCount(round, "alice")).toBeNull();
+
+    answerAll(match, "bob", true);
+    expect(match.visibleOpponentCorrectCount(round, "alice")).toBe(QUESTIONS_PER_ROUND);
   });
 
   it("does not allow answering before the category is chosen", () => {
@@ -502,7 +513,7 @@ describe("Match states", () => {
   };
 
   it("has no winner and is not over while upcoming or running", () => {
-    const upcoming = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED");
+    const upcoming = Match.create("m1", ["alice", "bob"], "SOLO_RANDOM", "EASY", "RANKED", "DE");
     const running = newMatch();
     playRound(running, { alice: true });
 

@@ -3,13 +3,23 @@
 ## 1. Project overview
 
 **Quizduel** is a multiplayer quiz game for practising languages. Players create an account,
-choose a language and compete in asynchronous matches by answering questions by category and
-difficulty. The current implementation includes username/password accounts, random 1vs1 matches,
-Friend Challenges, German and English question catalogs, turn deadlines and match expiry. It also
-includes scores, badges, a leaderboard, daily quests and reward claims, and in-app notifications
-that tell players about their turn and the end of a match (see 4.3). The broader product model
-below includes future modes and social features; Teams, Tournaments and real-time play are not part
-of the current implementation.
+choose a game mode, and compete in matches by answering questions by category and difficulty. The
+game is designed to support four modes: Solo (random opponent), Solo with Friend, Teams, and
+Tournament. Players earn scores, badges and daily quest rewards, and the design lets them invite
+friends, form teams and share results.
+Players do not need to be online at the same time as their opponent: a match is played in turns,
+and each player has a deadline for their turn.
+
+Implemented so far (iteration 4): accounts with a choice of language (German or English), 1vs1
+matches against a random opponent of the same language or a challenged friend, with categories,
+turn deadlines and match expiry, three question types (multiple choice, typed answer, word order from
+change scenario 4.2), in-app notifications when it is a player's turn or a match ends (change scenario 4.3), and
+gamification with scores, a leaderboard, badges, daily quests and reward claims.
+
+Not implemented yet: the Teams and Tournament modes, the Social context (friend requests, a friend
+list and sharing results; a challenge is sent to any player by username), push notifications
+through an external provider (notifications are in-app only), the cache, and real-time play
+(change scenario 4.1). Login uses the app's own sessions instead of an external identity provider.
 
 | Concern  | Choice                                                          |
 | -------- | --------------------------------------------------------------- |
@@ -98,7 +108,9 @@ time order.
   happen before there is a match with rounds and questions, so these events cannot belong to
   `Match`. That led to the **`Lobby`** aggregate: it holds the game mode and goes from
   `SEARCHING` to `READY` once enough players joined, and only then is a match started
-  ([`lobby.ts:77-88`](../apps/api/src/domain/matchmaking/lobby.ts#L77-L88)).
+  ([`lobby.ts:71-82`](../apps/api/src/domain/matchmaking/lobby.ts#L71-L82)). A player who stops
+  waiting moves it from `SEARCHING` to `CANCELLED`
+  ([`lobby.ts:85-93`](../apps/api/src/domain/matchmaking/lobby.ts#L85-L93)).
 - **The 48 h friend request expiry:** The time-based event _friend request deadline passed_ needs
   a policy that expires the request unless it was accepted before. To decide this, the request
   has to know its own deadline and whether it was answered, so **`FriendRequest`** got a status
@@ -115,7 +127,7 @@ time order.
   reached_ and _tournament ended_ follow a fixed order, and the policy after _match completed_
   depends on the current phase. That led to the **`Tournament`** phase (`REGISTRATION`,
   `GROUP_PHASE`, `ELIMINATION`, `ENDED`) and to the two owned parts `TournamentGroup` and
-  `EliminationRound`, because the two phases are structured differently (modelled in 2.2, not
+  `EliminationStage`, because the two phases are structured differently (modelled in 2.2, not
   implemented yet).
 - **Progress towards a reward is its own thing:** After _match completed_, the policy checks badge
   and daily quest conditions, and _daily quest completed_ is followed later by a separate _reward
@@ -153,7 +165,7 @@ Gaps in the board itself:
 
 - **How is the difficulty level chosen?** _Difficulty level chosen_ has no command in front of
   it, so the board does not say how the players agree. It is not implemented: every match starts
-  as `EASY` ([`start-match.ts:20`](../apps/api/src/application/start-match.ts#L20)). Instead of
+  as `EASY` ([`start-match.ts:24`](../apps/api/src/application/start-match.ts#L24)). Instead of
   letting the players agree, the difficulty could later be derived from the players' ratings.
 - **What starts a daily quest?** _Daily quest started_ has no command or policy that triggers it.
 - **Which aggregate checks the reward conditions?** The two _Check conditions…_ commands have no
@@ -164,69 +176,95 @@ Gaps in the board itself:
 > Full diagram: [`docs/DomainModel.pdf`](./DomainModel.pdf) (source:
 > [`DomainModel.drawio`](./DomainModel.drawio))
 
-The model has one package per bounded context from 2.1, plus a **Catalog** package for the
-questions, which several contexts read.
+The model has one package per bounded context from 2.1, plus a **Catalog** package for the questions, which
+several contexts read.
 
-- **Account / Profile:** a **Player** has a username, credential hash and active **Language**. The
-  active language is part of the domain model and is used by matchmaking and question selection.
-  The current `Player` aggregate owns identity, credential hash and language selection; application
-  use cases coordinate score queries and invitations rather than placing those operations on
-  `Player`.
-- **Matchmaking:** a **Lobby** holds the chosen game mode (`SOLO_RANDOM`, `SOLO_FRIEND`, `TEAMS`,
-  `TOURNAMENT`), the play mode (`TURN_BASED`, `REAL_TIME`) and its status (`SEARCHING`, `READY`,
-  `STARTED`). A **MatchInvitation** is a `CHALLENGE` (1vs1) or `TEAM` invitation. A **Team** groups
-  players. A **Tournament** has a phase (`REGISTRATION`, `GROUP_PHASE`, `ELIMINATION`, `ENDED`) and
-  owns its **TournamentGroup**s and **EliminationRound**s.
-- **Quiz Match:** a **Match** has a game mode, play mode, difficulty and status (`UPCOMING`,
-  `STARTED`, `COMPLETED`, `EXPIRED`). It consists of **Round**s, each with a deadline and the time
-  its question was shown. A **PlayerAnswer** records the time a player needed, the given **Answer**
-  (a value object, see 5.8) and its accuracy from 0 to 1. From the accuracy it derives a verdict
-  (correct, almost or wrong). An almost correct answer still earns the point. A
-  **PlayerConnection** tracks whether a player is online in a real-time match.
-- **Catalog:** a **Category** and its **Question**s each have a language. A question has text and
-  difficulty, and exactly one **QuestionType**: **MultipleChoice** (exactly four **AnswerOption**s,
-  one of them correct), **TextEntry** (the accepted spellings) or **WordOrder** (the words of the
-  sentence). The type also sets the time limit (see 4.2 and 5.7). Matches and lobbies also carry a
-  language so matchmaking and question selection stay within it.
-- **Gamification:** a **Score** records a player's points. **Reward** is an interface implemented
-  by **Badge** and **DailyQuest**. **RewardProgress** tracks a player's progress towards a reward.
-- **Social:** a **FriendRequest** has a status and an expiry date; a **SocialShare** records
-  results shared on another platform.
-- **Notification:** a **Notification** (type `TURN_PASSED`, `MATCH_COMPLETED` or `MATCH_EXPIRED`)
-  belongs to one recipient and refers to a match by ID only. It owns one **Delivery** per channel
-  (`IN_APP`, `EMAIL`) with a status (`PENDING`, `SENT`, `FAILED`). It was added for the change
-  scenario in 4.3.
+**Main concepts**
 
-**Languages (implemented).** In the code, `Language` is simply `"DE" | "EN"`. Every `Category`
-and `Question` belongs to one language, and a `Player` has an active language, which they change
-with the picker on the home page (`PUT /api/me/language` → `ChooseLanguage`). A new match takes
-the language of the player: random matchmaking only pairs players with the same language, and a
-friend challenge is played in the challenger's language. A match only gets questions of its
-language. These rules are written once, in the specifications `OpenLobbyFor`, `SearchingLobbyOf`
-and `QuestionFitsRound` (see 6.1). The migration `Migration20261213120000_MultilingualSupport`
-gives existing players, categories, questions, lobbies and matches German as the default, and
-`seed-catalog.ts` adds an English catalog with the same categories.
+- **Matchmaking** brings players together: a **Lobby** finds a random opponent, a
+  **MatchInvitation** challenges a friend or invites to a team. **Team** and **Tournament** are
+  the planned multi-player modes.
+- **Quiz Match** is where the game is played: a **Match** consists of **Round**s, in each round one
+  player chooses a **Category** and both answer the same three **Question**s.
+- **Catalog** holds what is asked: every **Category** belongs to one language, and a
+  question has exactly one **QuestionType** (**MultipleChoice**, **TextEntry** or **WordOrder**),
+  which also sets its time limit (see 4.2 and 5.7).
+- **Gamification** rewards playing: a **Score** is earned for a match or a claimed reward, and
+  **RewardProgress** tracks a player's way towards a **Badge** or **DailyQuest**.
+- **Notification** tells a player about their match: a **Notification** says that it is their
+  turn, or that the match was completed or expired. It reaches the player through one
+  **Delivery** per channel (in the app; e-mail is planned) and stays unread until the player
+  reads it. How notifications are stored and sent is described in 4.3.
+
+**Rules the diagram cannot show**
+
+- **An answer only counts in time.** The time limit runs from the moment the match shows the
+  question (`showQuestion()`), which is why showing it is a domain operation and not just a
+  screen. Within the limit, the question's type measures the `accuracy` of the answer, and an
+  almost correct answer (e.g. one typo in a typed word) still earns the point. If the time runs
+  out, the answer counts as wrong and nothing is given (hence `given 0..1`).
+- **Players take turns, not at the same time.** In each round the chooser picks the category and
+  answers first, then the opponent answers the same questions. The chooser alternates between
+  rounds. Exactly one player is `on turn` while a match runs, and nobody once it is over.
+- **Missing the deadline loses the match.** The match expires, and the opponent of the player who
+  `missed deadline` wins, unless nobody has answered yet. Answers in an expired match earn no
+  points (the winner still gets the win bonus), and the player who missed the deadline gets no
+  reward progress from it, so abandoning matches does not pay off.
+- **Fair play.** A question is never asked twice in a match, and a player sees the opponent's
+  results of a round only once both players finished it.
+- **Finding a random opponent.** A searching player joins an open lobby of the same game mode and
+  language or opens one; with two `players` the lobby is `READY` and starts the match. A player
+  still waiting can stop searching, which moves the lobby to `CANCELLED`. A challenge between
+  friends starts a match directly, without a lobby. Once real-time play (4.1) exists, the
+  challenger will also choose its `playMode`; today every match is played in turns.
+- **A match is played in one language.** A player has one active language at a time and can
+  change it. A new match takes the player's language: random matchmaking only pairs players
+  searching in the same language, and a friend challenge is played in the challenger's language.
+  A match only asks questions from categories of its language.
+- **A player is told about each event once.** Each turn change and each end of a match leads to
+  exactly one notification for the player concerned, even if it is reported more than once.
 
 **Why these decisions?**
 
 - **`Match` is the aggregate root of `Round` and `PlayerAnswer`.** Rounds and answers only change
   through the match, so it can enforce whose turn it is and the deadline.
+- **One `turnDeadline` on `Match`, not one per `Round`.** The deadline (24 hours) belongs to the
+  turn, not to the round: within a round it is first the chooser's and then the opponent's. Since
+  only one player is ever on turn, one deadline that moves with the turn is enough. A question
+  shown just before it can still be answered within its time limit.
+- **`gameMode` and `playMode` on both `Lobby` and `Match`.** The lobby holds what players are
+  _looking for_, the match what is _being played_. Not every match comes from a lobby
+  (`Lobby starts 0..1 Match`): a friend challenge starts one directly and brings its own
+  `playMode`. The lobby needs the modes to pair players who want the same kind of match; the match
+  needs them for its rules after matchmaking is over, e.g. a `SOLO_FRIEND` match gives no win
+  bonus, because friends could arrange the result (see 5.2), and a `REAL_TIME` match is not
+  played in turns.
 - **`Catalog` as its own package.** Questions and categories are read by the match, but they are
   maintained independently of any match.
-- **`Reward` is an interface.** `Badge` and `DailyQuest` share reward behavior while keeping
-  their type-specific data and progress rules.
-- **`RewardProgress` as a separate class.** It sits between `Player` and `Reward` and tracks
-  progress and claiming without changing either class.
-- **`MatchInvitation` separate from `FriendRequest`.** Game invitations and friend requests have
-  different lifecycles.
-- **`Tournament` owns `TournamentGroup` and `EliminationRound`.** The two phases have different
-  structures, so each is its own owned object.
-- **`PlayMode` and `PlayerConnection`** appear in the proposed target model for the real-time
-  scenario in 4.1; they are not implemented in the current API. Online-status tracking and WebSocket
-  functionality are also proposed, not implemented.
-- **`Notification` refers to the match by ID only.** It belongs to the Notification context and
-  only learns about matches through events, so the match can change without changing the
-  notifications (see 4.3).
+- **Plain associations, not compositions, between contexts.** A `Score` outlives its match and
+  may not belong to one at all (a claimed reward).
+- **`Reward` is abstract.** `Badge` and `DailyQuest` are both earned through progress, but
+  differently: a badge by a condition such as "win 10 matches", a daily quest by reaching a
+  target of a given `kind` on one day.
+- **Concepts, not code.** The model describes the problem space, so it has no ids, technical
+  fields or operations that only exist for the API or the database. `Reward` and `QuestionType`
+  are abstract concepts: every reward is a badge or a daily quest, and every question type is
+  multiple choice, text entry or word order. Likewise, a `Notification` names its `recipient`
+  and the match it is `about`; how it is stored and retried (4.3) is not part of the model.
+- **`Tournament` owns `TournamentGroup` and `EliminationStage`.** The two phases have different
+  structures. It is called a _stage_ so that it is not confused with a quiz `Round`.
+- **No `PlayerConnection`.** Whether a player is connected in real-time play (4.1) is not
+  something players see as part of the game, but a technical concern of the Real-Time Gateway.
+
+**Changes across iterations**
+
+| Iteration (end) | Changes to the domain model                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 (2026-10-25)  | First model from the EventStorming: one package per bounded context.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 1 (2026-11-08)  | Real-time scenario (4.1): `PlayMode` on `Lobby` and `Match`, `PlayerConnection` with `ConnectionStatus`. `startedAt` and `deadline` on `Round` for the turn deadline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 2 (2026-11-22)  | Aligned with the 1vs1 MVP: `Catalog` as its own package, `Lobby` `players`, `Round` `chosen by` a player, `Round.shownAt`, `PlayerAnswer.isCorrect`, and the operations of `Match`. New **Notification** package for change scenario 4.3 (`Notification`, `Delivery`, the three match events and their enums).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 3 (2026-12-06)  | No change to the diagram; this iteration documented patterns and code smells (sections 5 and 6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 4 (2026-12-20)  | **Turns:** one `turnDeadline` on `Match` instead of deadlines on `Round`; `on turn`, `missed deadline` and `winner` (instead of the operation `winner()`).<br>**Matchmaking:** `playMode` on `MatchInvitation`, which `starts` a match.<br>**Clean-up:** `PlayerConnection` removed (not a domain concept), `EliminationRound` renamed `EliminationStage`, visibility markers removed.<br>**Gamification**, aligned with the implementation: `ScoreReason`, `QuestKind`, claiming (`claim()`, `RewardStatus.CLAIMED`), `Badge.condition`.<br>**Question types** (4.2): `Question` owns one abstract `QuestionType` (`MultipleChoice`, `TextEntry`, `WordOrder`), which also holds the time limit. The `AnswerOption`s belong to `MultipleChoice`. `PlayerAnswer` stores the `given` `Answer` and its `accuracy` instead of `isCorrect` and `selected`.<br>**Languages:** `language` on `Lobby` and `Category`.<br>**Notification** reduced to problem-space concepts: `recipient` and `about` instead of ids, no event-contract classes, no delivery status or retry fields. |
 
 ---
 
@@ -307,7 +345,8 @@ new scenario, a second play mode is added: **real time**.
 - Everyone sees the same question at the same moment, with a timer controlled by the server.
 - When everyone has answered, or the time is over, the result is shown and the next question
   starts.
-- If a player stays offline for too long, the match expires.
+- If a player stays offline for too long, the match expires: the Real-Time Gateway notices it and
+  tells the Match, so presence itself stays out of the domain.
 
 The **turn-based mode stays**, because players do not need to be online at the same time as their
 opponent.
@@ -326,19 +365,18 @@ opponent.
 
 **Parts of the system affected.** Traced through the domain model (2.2) and the components (3):
 
-| Part                                        | Change                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lobby`                                     | New attribute `playMode`. The selection rule `OpenLobbyFor` (6.1) gets the play mode as well, so a real-time player is never paired with a turn-based one. The status flow `SEARCHING` → `READY` → `STARTED` does not change.                                                                                                                                                                                              |
-| `Match`                                     | New attribute `playMode`, taken from the lobby. In turn-based mode `whoseTurn` and the 24 h turn deadline work as today. In real-time mode there is no turn: both players answer the same question, no `TurnPassed` is raised, and the question time limit replaces the turn deadline. `OverdueMatch` (5.1) only selects turn-based matches. The states of 5.4 stay: a player who is offline too long leads to `expire()`. |
-| `Round`                                     | Small. `chooserId` stays, because one player still chooses the category. `shownAt` is one timestamp for "the player whose turn it is"; in real time the question is shown to both players at once, so the same timestamp is valid for both. A round is complete when both players have answered all its questions, which `hasAnsweredAll` already checks.                                                                  |
-| `PlayerAnswer`                              | None. `timeNeeded` and the accuracy already exist; a speed bonus would read `timeNeeded` (see the open points).                                                                                                                                                                                                                                                                                                            |
-| New: `PlayerConnection`                     | Belongs to one player in one real-time match: status `ONLINE` or `OFFLINE` and the time it was last seen. It decides whether a player has been offline too long.                                                                                                                                                                                                                                                           |
-| Domain events                               | No new event is needed for the other contexts. `MatchCompleted` and `MatchExpired` stay the same; `TurnPassed` is only raised in turn-based matches.                                                                                                                                                                                                                                                                       |
-| Match / Gameplay Service                    | New policies for real-time mode: all answered → next question, time over → next question, offline too long → expire.                                                                                                                                                                                                                                                                                                       |
-| Matchmaking Service                         | The player chooses the play mode; the lobby passes it on to the match.                                                                                                                                                                                                                                                                                                                                                     |
-| Live connection handling                    | New: WebSocket sessions, presence and reconnection.                                                                                                                                                                                                                                                                                                                                                                        |
-| Client (React Web App)                      | A live connection, a timer controlled by the server, and a play-mode choice.                                                                                                                                                                                                                                                                                                                                               |
-| Notification, Gamification, Social, Account | None. Notification gets no `TurnPassed` from real-time matches and therefore sends no turn notifications for them; Gamification reacts to `MatchCompleted` as before.                                                                                                                                                                                                                                                      |
+| Part                                        | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Lobby`                                     | New attribute `playMode`. The selection rule `OpenLobbyFor` (6.1) gets the play mode as well, so a real-time player is never paired with a turn-based one. The status flow `SEARCHING` → `READY` → `STARTED` does not change.                                                                                                                                                                                                                                      |
+| `Match`                                     | New attribute `playMode`, taken from the lobby. In turn-based mode `whoseTurn` and the 24 h turn deadline work as today. In real-time mode there is no turn: both players answer the same question, no `TurnPassed` is raised, and the question time limit replaces the turn deadline. `OverdueMatch` (5.1) only selects turn-based matches. The states of 5.4 stay: when the Real-Time Gateway reports a player offline for too long, the match calls `expire()`. |
+| `Round`                                     | Small. `chooserId` stays, because one player still chooses the category. `shownAt` is one timestamp for "the player whose turn it is"; in real time the question is shown to both players at once, so the same timestamp is valid for both. A round is complete when both players have answered all its questions, which `hasAnsweredAll` already checks.                                                                                                          |
+| `PlayerAnswer`                              | None. `timeNeeded` and the accuracy already exist; a speed bonus would read `timeNeeded` (see the open points).                                                                                                                                                                                                                                                                                                                                                    |
+| Domain events                               | No new event is needed for the other contexts. `MatchCompleted` and `MatchExpired` stay the same; `TurnPassed` is only raised in turn-based matches.                                                                                                                                                                                                                                                                                                               |
+| Match / Gameplay Service                    | New policies for real-time mode: all answered → next question, time over → next question, offline too long → expire.                                                                                                                                                                                                                                                                                                                                               |
+| Matchmaking Service                         | The player chooses the play mode; the lobby passes it on to the match.                                                                                                                                                                                                                                                                                                                                                                                             |
+| New: Real-Time Gateway                      | WebSocket sessions, presence and reconnection. Technical, so not part of the domain model.                                                                                                                                                                                                                                                                                                                                                                         |
+| Client (React Web App)                      | A live connection, a timer controlled by the server, and a play-mode choice.                                                                                                                                                                                                                                                                                                                                                                                       |
+| Notification, Gamification, Social, Account | None. Notification gets no `TurnPassed` from real-time matches and therefore sends no turn notifications for them; Gamification reacts to `MatchCompleted` as before.                                                                                                                                                                                                                                                                                              |
 
 **Situation before the change.** The Match / Gameplay Service contains match control (start,
 expire, complete), round play (choose category, show question, save answer) and the policies
@@ -451,7 +489,6 @@ The analysis follows Khononov.
 | Decision                                                  | Where it appears                                     |
 | --------------------------------------------------------- | ---------------------------------------------------- |
 | `PlayMode` in `Lobby` and `Match`                         | `DomainModel.drawio`                                 |
-| `PlayerConnection` and `ConnectionStatus`                 | `DomainModel.drawio`                                 |
 | Real-Time Gateway, `WebSocket` interface and dependencies | `ComponentDiagram.drawio`                            |
 | `async:` and `real-time:` policies                        | `ComponentDiagram.drawio` (Match / Gameplay Service) |
 
@@ -591,7 +628,7 @@ With B the prompt becomes a second object next to the `QuestionType`.
 
 | Decision                                                                                  | Where it appears                                     |
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `Question` ◆ 1 `QuestionType` (interface) with `MultipleChoice`, `TextEntry`, `WordOrder` | `DomainModel.drawio` (Catalog)                       |
+| `Question` ◆ 1 `QuestionType` (abstract) with `MultipleChoice`, `TextEntry`, `WordOrder`  | `DomainModel.drawio` (Catalog)                       |
 | `AnswerOption` (4) owned by `MultipleChoice` instead of `Question`                        | `DomainModel.drawio` (Catalog)                       |
 | `Answer` value object in `PlayerAnswer`; association `selected` to `AnswerOption` removed | `DomainModel.drawio` (Quiz Match)                    |
 | `Match.answer(AnswerOption)` becomes `Match.answer(Answer)`                               | `DomainModel.drawio` (Quiz Match)                    |
@@ -870,8 +907,8 @@ combines them. The combinable form is used for the badge conditions (5.3).
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Specification               | [`OverdueMatch`](../apps/api/src/domain/match/overdue-match.ts#L11-L25)                                                                      | A value object holding the moment (`now`) and the required state (`StartedState`).                                                                                                                                           |
 | `isSatisfiedBy`             | [`OverdueMatch.isSatisfiedBy`](../apps/api/src/domain/match/overdue-match.ts#L18-L24)                                                        | The domain predicate for an individual match.                                                                                                                                                                                |
-| Candidate                   | [`Match`](../apps/api/src/domain/match/match.ts#L28) via its getters `status` and `turnDeadline`                                             |                                                                                                                                                                                                                              |
-| Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L144-L146)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L370-L377)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L255-L256)). |
+| Candidate                   | [`Match`](../apps/api/src/domain/match/match.ts#L27) via its getters `status` and `turnDeadline`                                             |                                                                                                                                                                                                                              |
+| Check of one object         | [`Match.isOverdue`](../apps/api/src/domain/match/match.ts#L143-L145)                                                                         | Delegates to the specification; it is used to reject moves ([`requirePlayableRound`](../apps/api/src/domain/match/match.ts#L373-L380)) and to expire ([`expireIfOverdue`](../apps/api/src/domain/match/match.ts#L254-L255)). |
 | Selection from a repository | [`MatchRepository.findIdsSatisfying`](../apps/api/src/domain/match/repositories.ts#L11)                                                      | Takes the specification instead of a date.                                                                                                                                                                                   |
 | Selection in memory         | [`InMemoryMatchRepository.findIdsSatisfying`](../apps/api/test/support/in-memory-repositories.ts#L110-L112)                                  | Evaluates `isSatisfiedBy` directly.                                                                                                                                                                                          |
 | Translation into a query    | [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34) | Translates the specification's state and time criteria into `status = 'STARTED' AND turn_deadline <= now`; `MatchStateType` (5.4) turns the state into its name. A `NULL` deadline never matches `<=`.                       |
@@ -1045,7 +1082,7 @@ web app. Second, the composites get their children in the constructor and have n
 | Leaves                 | [`WinMatches`](../apps/api/src/domain/gamification/badge/conditions.ts#L36-L50), [`CorrectAnswers`](../apps/api/src/domain/gamification/badge/conditions.ts#L52-L66), [`PlayMatches`](../apps/api/src/domain/gamification/badge/conditions.ts#L68-L82) | "At least `n` of one count"; they share [`CountCondition`](../apps/api/src/domain/gamification/badge/conditions.ts#L15-L33).                                                                  |
 | Composites             | [`AllOf`](../apps/api/src/domain/gamification/badge/conditions.ts#L108-L123), [`AnyOf`](../apps/api/src/domain/gamification/badge/conditions.ts#L126-L141)                                                                                             | Hold child conditions; `every` / `some` for the check, lowest / highest child for the progress.                                                                                               |
 | Client                 | [`Badge`](../apps/api/src/domain/gamification/badge/badge.ts#L7-L34)                                                                                                                                                                                   | Holds one condition and delegates `isCompletedBy` to it.                                                                                                                                      |
-| Use of the check       | [`RewardProgress.evaluate`](../apps/api/src/domain/gamification/reward-progress.ts#L66-L77)                                                                                                                                                            | Adds the match to the counts and completes the reward when `reward.isCompletedBy(counts)`.                                                                                                    |
+| Use of the check       | [`RewardProgress.evaluate`](../apps/api/src/domain/gamification/reward-progress.ts#L66-L78)                                                                                                                                                            | Adds the match to the counts and completes the reward when `reward.isCompletedBy(counts)`.                                                                                                    |
 | Storing the tree       | [`BadgeConditionType`](../apps/api/src/infrastructure/persistence/schemas/gamification/badge-condition.type.ts#L56-L73)                                                                                                                                | One `jsonb` column; a map from `kind` to class ([`CONDITION_BY_KIND`](../apps/api/src/infrastructure/persistence/schemas/gamification/badge-condition.type.ts#L18-L24)) rebuilds the objects. |
 | The four seeded badges | [`badgesToSeed`](../apps/api/src/infrastructure/persistence/seed-badges.ts#L10)                                                                                                                                                                        | Built from the real domain objects, so no JSON is written by hand.                                                                                                                            |
 
@@ -1136,7 +1173,7 @@ argument.
 
 | Pattern role    | Concrete implementation                                                                                                                                                                                                                                                                          | Explanation                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Context         | [`Match._state`](../apps/api/src/domain/match/match.ts#L31)                                                                                                                                                                                                                                      | Its behaviour depends on the status and delegates it to the state. |
+| Context         | [`Match._state`](../apps/api/src/domain/match/match.ts#L30)                                                                                                                                                                                                                                      | Its behaviour depends on the status and delegates it to the state. |
 | State           | [`MatchState`](../apps/api/src/domain/match/match-state.ts#L14-L43)                                                                                                                                                                                                                              | Declares the status-dependent operations.                          |
 | Concrete States | [`UpcomingState`](../apps/api/src/domain/match/match-state.ts#L45-L59), [`StartedState`](../apps/api/src/domain/match/match-state.ts#L61-L87), [`CompletedState`](../apps/api/src/domain/match/match-state.ts#L89-L104), [`ExpiredState`](../apps/api/src/domain/match/match-state.ts#L106-L117) | Each class implements a status.                                    |
 | Transition      | [`start`](../apps/api/src/domain/match/match-state.ts#L56-L58), [`complete`](../apps/api/src/domain/match/match-state.ts#L80-L82), [`expire`](../apps/api/src/domain/match/match-state.ts#L84-L86)                                                                                               | The state returns its successor.                                   |
@@ -1206,7 +1243,7 @@ classDiagram
   comparison only in
   [`CompletedState.winner`](../apps/api/src/domain/match/match-state.ts#L97-L103).
 - **+** `Match` has no status guards any more. Every move (choose a category, show a question,
-  answer) goes through [`requireCurrentRound`](../apps/api/src/domain/match/match.ts#L379-L381), so
+  answer) goes through [`requireCurrentRound`](../apps/api/src/domain/match/match.ts#L382-L384), so
   a move on an upcoming or finished match is rejected in one place. `start()` on a running match or
   `complete()` on an expired one throws a `CONFLICT` from the base class, because those states do
   not override the method.
@@ -1283,7 +1320,7 @@ classes unchanged apart from deleting the wrapper, and because the exception
 | Concrete components | e.g. [`ChooseCategory`](../apps/api/src/application/choose-category.ts), [`AnswerQuestion`](../apps/api/src/application/answer-question.ts), `InviteFriend`, `ClaimReward` | Only contain the use case logic; no `Transaction` dependency any more.                                                                                                        |
 | Decorator           | [`Transactional`](../apps/api/src/application/transactional.ts#L9-L18)                                                                                                     | Holds the wrapped use case and the `Transaction`.                                                                                                                             |
 | Added behaviour     | [`Transactional.execute`](../apps/api/src/application/transactional.ts#L15-L17)                                                                                            | `transaction.run(() => useCase.execute(...args))`; result and errors are passed through unchanged.                                                                            |
-| Client / wiring     | [`createUseCases`](../apps/api/src/application/index.ts#L139-L184)                                                                                                         | Wraps nine use cases plus `EnsureDailyQuests`, and the notification use cases in `createNotificationUseCases`; `ExpireOverdueMatches` stays unwrapped and keeps its own loop. |
+| Client / wiring     | [`createUseCases`](../apps/api/src/application/index.ts#L140-L186)                                                                                                         | Wraps ten use cases plus `EnsureDailyQuests`, and the notification  use cases in `createNotificationUseCases`; `ExpireOverdueMatches` stays unwrapped and keeps its own loop. |
 
 **Illustration:**
 
@@ -2184,8 +2221,8 @@ was rejected in 5.5. We apply [_Extract Class_](https://refactoring.guru/extract
 
 **Implementation status: implemented** in
 [`c792046`](https://github.com/thielpa/DOO-2627/commit/c792046). The pattern, its roles and the
-alternatives we rejected are described in 5.5. Nine use cases plus `EnsureDailyQuests` are wrapped
-in [`createUseCases`](../apps/api/src/application/index.ts#L139-L184), and `MarkNotificationRead`
+alternatives we rejected are described in 5.5. Ten use cases plus `EnsureDailyQuests` are wrapped
+in [`createUseCases`](../apps/api/src/application/index.ts#L140-L186), and `MarkNotificationRead`
 and `RelayPendingDeliveries` in
 [`createNotificationUseCases`](../apps/api/src/application/notification/index.ts#L36-L65); none of
 them depends on `Transaction` any more. The use case tests only had to stop passing a `Transaction` to the constructors, and
@@ -2194,14 +2231,14 @@ decorator itself.
 
 ### 6.7 Temporary Field — state-specific data in `Match`
 
-**Location and evidence.** [`Match`](../apps/api/src/domain/match/match.ts#L32-L34) has three
+**Location and evidence.** [`Match`](../apps/api/src/domain/match/match.ts#L31-L33) has three
 fields that only mean something in one or two states:
 
 - `_startedAt` and `_turnDeadline` are `null` until the match starts and `_turnDeadline` is set back
-  to `null` when it ends ([`match.ts#L259-L260`](../apps/api/src/domain/match/match.ts#L259-L260),
-  [`#L316`](../apps/api/src/domain/match/match.ts#L316));
+  to `null` when it ends ([`match.ts#L258-L259`](../apps/api/src/domain/match/match.ts#L258-L259),
+  [`#L319`](../apps/api/src/domain/match/match.ts#L319));
 - `_expiredBy` is only set when the match expires
-  ([`match.ts#L259`](../apps/api/src/domain/match/match.ts#L259)).
+  ([`match.ts#L258`](../apps/api/src/domain/match/match.ts#L258)).
 
 Because the field lives in `Match` and not in the state, the state that needs it has to trust
 that it is set:
@@ -2242,7 +2279,7 @@ would rebuild the state from the status column _and_ the extra columns.
 
 - `MatchStateType` currently maps one column to one state. Rebuilding a state from several
   columns needs a different mapping in the
-  [`Match` schema](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L47-L53),
+  [`Match` schema](../apps/api/src/infrastructure/persistence/schemas/match.schema.ts#L45-L51),
   and the expiry query in
   [`MikroOrmMatchRepository.findIdsSatisfying`](../apps/api/src/infrastructure/persistence/repositories/mikro-orm-match.repository.ts#L25-L34)
   must still be able to filter on `turn_deadline` with its index.
@@ -2266,7 +2303,8 @@ Strategy for question types (5.7), the answers as Value Objects (5.8) and the pa
 Notification context (5.9). The code smells refactored in this iteration are in section 6
 (6.1, 6.3–6.6); the Temporary Field in `Match` (6.7) is still open. The in-app notifications of
 scenario 4.3 and the new question types of scenario 4.2 are implemented, and multiple languages
-are described in 2.2.
+are described in 2.2. The domain model answers the feedback on iterations 0–2; its changes are
+listed in 2.2 under "Changes across iterations".
 
 ## Deliverables Iteration 3 (2026-12-04)
 

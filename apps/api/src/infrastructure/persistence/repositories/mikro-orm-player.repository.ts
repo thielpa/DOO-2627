@@ -12,6 +12,10 @@ export class MikroOrmPlayerRepository implements PlayerRepository {
     return this.em.findOne(Player, { _id: id } as object);
   }
 
+  byIds(ids: readonly string[]): Promise<Player[]> {
+    return this.em.find(Player, { _id: { $in: [...ids] } } as object);
+  }
+
   byUsername(username: string): Promise<Player | null> {
     return this.em.findOne(Player, {
       [raw((alias) => `lower(${alias}."username")`)]: raw("lower(?)", [username]),
