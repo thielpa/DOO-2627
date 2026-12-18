@@ -2316,13 +2316,15 @@ would rebuild the state from the status column _and_ the extra columns.
 
 | Artifact                         | Location                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------- |
-| This design document             | `docs/design.md` (patterns 5.5 to 5.9, code smells 6.3 to 6.7)            |
+| This design document             | `docs/design.md` (patterns 5.5 to 5.9, code smells 6.1 and 6.3 to 6.7)    |
 | Event contract (authoritative)   | `apps/api/src/domain/shared/events/`; subscriber side in `docs/events.md` |
 | Notification decisions (D1–D9)   | `docs/decisions/notification.md`                                          |
 | Domain model (draw.io XML)       | `docs/DomainModel.drawio`                                                 |
 | Component diagram (draw.io XML)  | `docs/ComponentDiagram.drawio`                                            |
 | Domain model (UML class diagram) | `docs/DomainModel.pdf`                                                    |
 | Component diagram (PDF)          | `docs/ComponentDiagram.pdf`                                               |
+| Final presentation (slides)      | `docs/FinalPresentation.pdf`                                              |
+| Demo script                      | `docs/demo.md`                                                            |
 
 The new patterns are the Decorator (5.5), the Template Method in the badge conditions (5.6), the
 Strategy for question types (5.7), the answers as Value Objects (5.8) and the patterns of the
