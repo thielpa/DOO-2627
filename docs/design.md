@@ -1,4 +1,4 @@
-# Design Document
+# Design Report — Languageduel
 
 ## 1. Project overview
 
@@ -289,9 +289,17 @@ The diagram groups the target architecture into four subsystems:
    the separate `Real-Time Gateway` in the diagram is planned (see 4.1).
 3. **Persistence & Cache:** the current `Main Database` is PostgreSQL through MikroORM. Redis /
    Valkey appears in the target diagram but is not currently used.
-4. **External systems (planned):** an `Identity Provider` and a `Notification Provider` appear in
-   the target diagram. Login currently uses the local Player and Session model, and no external push
-   provider is integrated.
+4. **External systems (planned):** an `Identity Provider`, a `Notification Provider` and a
+   `Social Media Platform` (for sharing results) appear in the target diagram. Login currently uses
+   the local Player and Session model, and no external provider is integrated.
+
+The dashed black frame is the **system boundary**: the client, the server and the persistence are
+inside, because we build and run them. The external systems are outside and are only reached
+through an interface over HTTPS.
+
+**How to read a component.** Each rounded box inside a component is one capability from the
+EventStorming board: its name, the commands it handles and, after a •, the domain events it raises.
+The fill colour shows the subdomain. The legend of the diagram explains the same.
 
 | Module            | Responsibilities                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------------- |
@@ -304,19 +312,28 @@ The diagram groups the target architecture into four subsystems:
 | Real-Time Gateway | Planned: live match session (WebSocket), presence and reconnection.                                     |
 | Notification      | Turns match events into stored notifications, delivers them per channel, serves the bell (see 4.3).     |
 
-| From              | To                    | Trigger                                                      |
-| ----------------- | --------------------- | ------------------------------------------------------------ |
-| Account / Profile | Matchmaking           | authenticated Player selects a mode                          |
-| Matchmaking       | Match / Gameplay      | match created (random search or accepted friend challenge)   |
-| Match / Gameplay  | Gamification          | match completed or expired → score, badges, daily quests     |
-| Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match                     |
-| Notification      | Notification Provider | planned push and e-mail delivery                             |
-| Match / Gameplay  | Notification          | turn passed, match completed or expired (domain events, 4.3) |
-| React Web App     | Notification          | polls `GET /api/notifications` every 5 s (4.3)               |
-| Account / Profile | Identity Provider     | planned: external login (today local username and password)  |
+| From              | To                    | Trigger                                                           |
+| ----------------- | --------------------- | ----------------------------------------------------------------- |
+| Matchmaking       | Account / Profile     | reads the Player: language for a search, username for a challenge |
+| Matchmaking       | Match / Gameplay      | match created (random search or accepted friend challenge)        |
+| Match / Gameplay  | Gamification          | match completed or expired → score, badges, daily quests          |
+| Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match                          |
+| Notification      | Notification Provider | planned push and e-mail delivery                                  |
+| Match / Gameplay  | Notification          | turn passed, match completed or expired (domain events, 4.3)      |
+| React Web App     | Notification          | polls `GET /api/notifications` every 5 s (4.3)                    |
+| Account / Profile | Identity Provider     | planned: external login (today local username and password)       |
+| Social            | Gamification          | planned: reads the score of a finished match to share it          |
+| Social            | Social Media Platform | planned: share a result                                           |
 
 The in-app notifications go through the Notification context. The external Notification Provider
 stays planned for e-mail or push; it would be reached by a future sender of that context (4.3).
+
+The arrow between Account / Profile and Matchmaking is a real call, not the UI flow: the
+Matchmaking use cases read the `Player` (its language for a random search, a username for a friend
+challenge). Matchmaking sends no notification today; a new friend challenge appears in the list on
+the start page. A "challenge received" notification would be a new type in the Notification
+context, triggered by an event from Matchmaking, so Matchmaking would not call the Notification
+Interface itself (4.3).
 
 The API is layered (see [architecture.md](architecture.md)); the modules are folders inside the
 layers (e.g. `domain/match`, `domain/matchmaking`).
@@ -332,15 +349,15 @@ layers (e.g. `domain/match`, `domain/matchmaking`).
 
 ---
 
-## 4. Future change scenarios
+## 4. Future change scenarios: coupling, cohesion, and design decisions
 
-### 4.1 Real-time play
+### 4.1 Scenario 1 — Real-time play (Iteration 1)
 
 _Written on 2026-11-06._
 
 > **"Players can play against each other in real time, not only in alternating rounds."**
 
-#### 4.1.1 Context
+#### 4.1.1 Change scenario and design context
 
 Today, each player plays at their own time and gets a notification when it is their turn. In the
 new scenario, a second play mode is added: **real time**.
@@ -399,7 +416,7 @@ assume turns and notifications.
 - **C. Separate service for real-time matches.** A full "Real-Time Match Service" with its own
   rules and model, next to the current Match Service.
 
-#### 4.1.2 Coupling and cohesion
+#### 4.1.2 Coupling and cohesion analysis
 
 The analysis follows Khononov.
 
@@ -458,7 +475,9 @@ The analysis follows Khononov.
 | Effort                        | Low at first, high later | Medium   | High                       |
 | Risk to what already exists   | High                     | Low      | Low                        |
 
-#### 4.1.3 Decision and consequences
+#### 4.1.3 Alternatives, decision, and consequences
+
+The alternatives A–C are described in 4.1.1 and compared in 4.1.2.
 
 > **Alternative B was chosen:** create the **Real-Time Gateway** component and add the
 > **`PlayMode`** concept (`TURN_BASED` or `REAL_TIME`) to the domain.
@@ -498,14 +517,14 @@ The analysis follows Khononov.
 
 **Implementation status: open.**
 
-### 4.2 New question types
+### 4.2 Scenario 2 — New question types (Iteration 2)
 
 _Written on 2026-11-20._
 
 > **"Players practise a language with different kinds of questions, not only by choosing one of
 > four options."**
 
-#### 4.2.1 Context
+#### 4.2.1 Change scenario and design context
 
 Today every question is multiple choice: a text and four options, one of them correct. In the new
 scenario, more **question types** are added:
@@ -558,7 +577,7 @@ told the id of the correct option.
   `Answer` value object replaces `optionId`; `Question` keeps the time rule.
 - **C. Subclasses of `Question`.** One subclass per type.
 
-#### 4.2.2 Coupling and cohesion
+#### 4.2.2 Coupling and cohesion analysis
 
 The analysis follows Khononov, as in 4.1.
 
@@ -608,7 +627,9 @@ With B the prompt becomes a second object next to the `QuestionType`.
 | Second axis (prompt: text/audio) | More `switch`es                      | Second object          | Class per combination |
 | Risk to multiple choice          | High                                 | Low                    | Medium                |
 
-#### 4.2.3 Decision and consequences
+#### 4.2.3 Alternatives, decision, and consequences
+
+The alternatives A–C are described in 4.2.1 and compared in 4.2.2.
 
 > **Alternative B was chosen:** question types as objects (_Strategy_, GoF, see 5.7) and an `Answer`
 > [value object](https://martinfowler.com/bliki/ValueObject.html) (Evans, see 5.8) instead of `optionId`.
@@ -652,14 +673,14 @@ the question types) and 5.8 (answers as value objects). The main places in the c
 | Input per type in the web client    | [`AnswerInput`](../apps/web/src/components/match/answer-input.tsx#L12)                                                                                                                                                                               |
 | Tests                               | [`test/domain/question-type`](../apps/api/test/domain/question-type), [`player-answer.test.ts`](../apps/api/test/domain/player-answer.test.ts)                                                                                                       |
 
-### 4.3 In-app notifications
+### 4.3 Scenario 3 — In-app notifications (Iteration 2)
 
 _Written on 2026-11-17._
 
 > **"A player is told, inside the app, when something happens in their matches (their turn, a
 > finished match, an expired match), even if the player is not looking at that match."**
 
-#### 4.3.1 Context
+#### 4.3.1 Change scenario and design context
 
 In iteration 1 the notification was only a `<<use>>` dependency on the external
 Notification Interface. In the new scenario the **Notification** bounded context is implemented:
@@ -713,7 +734,7 @@ match list, so they could miss a turn and lose the match by expiry.
 - **C. Separate notification service with a message broker and push to the client.** Events go
   through a broker (e.g. RabbitMQ or Kafka), and the client holds a WebSocket or SSE connection.
 
-#### 4.3.2 Coupling and cohesion
+#### 4.3.2 Coupling and cohesion analysis
 
 The analysis follows Khononov, as in 4.1.
 
@@ -794,7 +815,9 @@ arrows), because no notification code existed.
 | Reasons for Notification to change | -                                          | New channel, new notification type, delivery policy        |
 | Rule "who is told what"            | Each service would decide when to notify   | One place maps events to recipients                        |
 
-#### 4.3.3 Decision and consequences
+#### 4.3.3 Alternatives, decision, and consequences
+
+The alternatives A–C are described in 4.3.1 and compared in 4.3.2.
 
 > **Alternative B was chosen:** a **Notification context** that subscribes to the domain events of
 > the Match context, stores each Notification with its Deliveries as a **transactional outbox**,
@@ -2299,13 +2322,15 @@ would rebuild the state from the status column _and_ the extra columns.
 
 | Artifact                         | Location                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------- |
-| This design document             | `docs/design.md` (patterns 5.5 to 5.9, code smells 6.3 to 6.7)            |
+| This design document             | `docs/design.md` (patterns 5.5 to 5.9, code smells 6.1 and 6.3 to 6.7)    |
 | Event contract (authoritative)   | `apps/api/src/domain/shared/events/`; subscriber side in `docs/events.md` |
 | Notification decisions (D1–D9)   | `docs/decisions/notification.md`                                          |
 | Domain model (draw.io XML)       | `docs/DomainModel.drawio`                                                 |
 | Component diagram (draw.io XML)  | `docs/ComponentDiagram.drawio`                                            |
 | Domain model (UML class diagram) | `docs/DomainModel.pdf`                                                    |
 | Component diagram (PDF)          | `docs/ComponentDiagram.pdf`                                               |
+| Final presentation (slides)      | `docs/FinalPresentation.pdf`                                              |
+| Demo script                      | `docs/demo.md`                                                            |
 
 The new patterns are the Decorator (5.5), the Template Method in the badge conditions (5.6), the
 Strategy for question types (5.7), the answers as Value Objects (5.8) and the patterns of the
