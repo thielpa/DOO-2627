@@ -1,4 +1,4 @@
-# Design Document
+# Design Report — Languageduel
 
 ## 1. Project overview
 
@@ -349,15 +349,15 @@ layers (e.g. `domain/match`, `domain/matchmaking`).
 
 ---
 
-## 4. Future change scenarios
+## 4. Future change scenarios: coupling, cohesion, and design decisions
 
-### 4.1 Real-time play
+### 4.1 Scenario 1 — Real-time play (Iteration 1)
 
 _Written on 2026-11-06._
 
 > **"Players can play against each other in real time, not only in alternating rounds."**
 
-#### 4.1.1 Context
+#### 4.1.1 Change scenario and design context
 
 Today, each player plays at their own time and gets a notification when it is their turn. In the
 new scenario, a second play mode is added: **real time**.
@@ -416,7 +416,7 @@ assume turns and notifications.
 - **C. Separate service for real-time matches.** A full "Real-Time Match Service" with its own
   rules and model, next to the current Match Service.
 
-#### 4.1.2 Coupling and cohesion
+#### 4.1.2 Coupling and cohesion analysis
 
 The analysis follows Khononov.
 
@@ -475,7 +475,9 @@ The analysis follows Khononov.
 | Effort                        | Low at first, high later | Medium   | High                       |
 | Risk to what already exists   | High                     | Low      | Low                        |
 
-#### 4.1.3 Decision and consequences
+#### 4.1.3 Alternatives, decision, and consequences
+
+The alternatives A–C are described in 4.1.1 and compared in 4.1.2.
 
 > **Alternative B was chosen:** create the **Real-Time Gateway** component and add the
 > **`PlayMode`** concept (`TURN_BASED` or `REAL_TIME`) to the domain.
@@ -515,14 +517,14 @@ The analysis follows Khononov.
 
 **Implementation status: open.**
 
-### 4.2 New question types
+### 4.2 Scenario 2 — New question types (Iteration 2)
 
 _Written on 2026-11-20._
 
 > **"Players practise a language with different kinds of questions, not only by choosing one of
 > four options."**
 
-#### 4.2.1 Context
+#### 4.2.1 Change scenario and design context
 
 Today every question is multiple choice: a text and four options, one of them correct. In the new
 scenario, more **question types** are added:
@@ -575,7 +577,7 @@ told the id of the correct option.
   `Answer` value object replaces `optionId`; `Question` keeps the time rule.
 - **C. Subclasses of `Question`.** One subclass per type.
 
-#### 4.2.2 Coupling and cohesion
+#### 4.2.2 Coupling and cohesion analysis
 
 The analysis follows Khononov, as in 4.1.
 
@@ -625,7 +627,9 @@ With B the prompt becomes a second object next to the `QuestionType`.
 | Second axis (prompt: text/audio) | More `switch`es                      | Second object          | Class per combination |
 | Risk to multiple choice          | High                                 | Low                    | Medium                |
 
-#### 4.2.3 Decision and consequences
+#### 4.2.3 Alternatives, decision, and consequences
+
+The alternatives A–C are described in 4.2.1 and compared in 4.2.2.
 
 > **Alternative B was chosen:** question types as objects (_Strategy_, GoF, see 5.7) and an `Answer`
 > [value object](https://martinfowler.com/bliki/ValueObject.html) (Evans, see 5.8) instead of `optionId`.
@@ -669,14 +673,14 @@ the question types) and 5.8 (answers as value objects). The main places in the c
 | Input per type in the web client    | [`AnswerInput`](../apps/web/src/components/match/answer-input.tsx#L12)                                                                                                                                                                               |
 | Tests                               | [`test/domain/question-type`](../apps/api/test/domain/question-type), [`player-answer.test.ts`](../apps/api/test/domain/player-answer.test.ts)                                                                                                       |
 
-### 4.3 In-app notifications
+### 4.3 Scenario 3 — In-app notifications (Iteration 2)
 
 _Written on 2026-11-17._
 
 > **"A player is told, inside the app, when something happens in their matches (their turn, a
 > finished match, an expired match), even if the player is not looking at that match."**
 
-#### 4.3.1 Context
+#### 4.3.1 Change scenario and design context
 
 In iteration 1 the notification was only a `<<use>>` dependency on the external
 Notification Interface. In the new scenario the **Notification** bounded context is implemented:
@@ -730,7 +734,7 @@ match list, so they could miss a turn and lose the match by expiry.
 - **C. Separate notification service with a message broker and push to the client.** Events go
   through a broker (e.g. RabbitMQ or Kafka), and the client holds a WebSocket or SSE connection.
 
-#### 4.3.2 Coupling and cohesion
+#### 4.3.2 Coupling and cohesion analysis
 
 The analysis follows Khononov, as in 4.1.
 
@@ -811,7 +815,9 @@ arrows), because no notification code existed.
 | Reasons for Notification to change | -                                          | New channel, new notification type, delivery policy        |
 | Rule "who is told what"            | Each service would decide when to notify   | One place maps events to recipients                        |
 
-#### 4.3.3 Decision and consequences
+#### 4.3.3 Alternatives, decision, and consequences
+
+The alternatives A–C are described in 4.3.1 and compared in 4.3.2.
 
 > **Alternative B was chosen:** a **Notification context** that subscribes to the domain events of
 > the Match context, stores each Notification with its Deliveries as a **transactional outbox**,
