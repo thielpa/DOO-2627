@@ -34,5 +34,5 @@ The notification code imports only `domain/shared/events` from the Match side. B
 - **Idempotent.** The same `eventId` may arrive more than once. Each notification is inserted with
   `INSERT ... ON CONFLICT (event_id, recipient_id) DO NOTHING`, and its deliveries only when the
   row was inserted. A duplicate is ignored and never aborts the match transaction (design.md,
-  5.10). The dispatcher does not need to isolate handlers for this.
+  5.9). The dispatcher does not need to isolate handlers for this.
 - **No ordering** between different events is assumed.

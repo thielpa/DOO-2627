@@ -14,7 +14,6 @@ import type {
   CategoryRepository,
   DailyQuest,
   DailyQuestRepository,
-  Difficulty,
   FriendChallenge,
   FriendChallengeRepository,
   GamificationEvent,
