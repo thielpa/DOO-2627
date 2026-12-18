@@ -629,13 +629,13 @@ With B the prompt becomes a second object next to the `QuestionType`.
 **Effect on the diagrams.** These changes are made in `DomainModel.drawio` and
 `ComponentDiagram.drawio` (thick blue border):
 
-| Decision                                                                                  | Where it appears                                     |
-| ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `Question` ◆ 1 `QuestionType` (abstract) with `MultipleChoice`, `TextEntry`, `WordOrder`  | `DomainModel.drawio` (Catalog)                       |
-| `AnswerOption` (4) owned by `MultipleChoice` instead of `Question`                        | `DomainModel.drawio` (Catalog)                       |
-| `Answer` value object in `PlayerAnswer`; association `selected` to `AnswerOption` removed | `DomainModel.drawio` (Quiz Match)                    |
-| `Match.answer(AnswerOption)` becomes `Match.answer(Answer)`                               | `DomainModel.drawio` (Quiz Match)                    |
-| Catalog Service: question types (multiple choice, text entry, word order)                 | `ComponentDiagram.drawio` (own component)            |
+| Decision                                                                                  | Where it appears                          |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `Question` ◆ 1 `QuestionType` (abstract) with `MultipleChoice`, `TextEntry`, `WordOrder`  | `DomainModel.drawio` (Catalog)            |
+| `AnswerOption` (4) owned by `MultipleChoice` instead of `Question`                        | `DomainModel.drawio` (Catalog)            |
+| `Answer` value object in `PlayerAnswer`; association `selected` to `AnswerOption` removed | `DomainModel.drawio` (Quiz Match)         |
+| `Match.answer(AnswerOption)` becomes `Match.answer(Answer)`                               | `DomainModel.drawio` (Quiz Match)         |
+| Catalog Service: question types (multiple choice, text entry, word order)                 | `ComponentDiagram.drawio` (own component) |
 
 No new component and no new dependency: the change stays inside the Catalog Service, the Match /
 Gameplay Service and the client.
@@ -643,14 +643,14 @@ Gameplay Service and the client.
 **Implementation status: implemented.** The design is described as patterns in 5.7 (Strategy for
 the question types) and 5.8 (answers as value objects). The main places in the code:
 
-| Part                                     | Code                                                                                                                                                                                                                                                                         |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Common interface of a question type      | [`QuestionType`](../apps/api/src/domain/catalog/question-type/question-type.ts#L11)                                                                                                                                                                                          |
-| The three types                          | [`MultipleChoice`](../apps/api/src/domain/catalog/question-type/multiple-choice.ts#L13), [`TextEntry`](../apps/api/src/domain/catalog/question-type/text-entry.ts#L11), [`WordOrder`](../apps/api/src/domain/catalog/question-type/word-order.ts#L7)                         |
-| Given answer and its accuracy            | [`Answer`](../apps/api/src/domain/catalog/question-type/answer.ts#L5), [`PlayerAnswer`](../apps/api/src/domain/match/player-answer.ts#L5), [`Match.answer`](../apps/api/src/domain/match/match.ts#L229)                                                                      |
-| Storage of the type as JSON              | [`QuestionTypeType`](../apps/api/src/infrastructure/persistence/schemas/question-type.type.ts#L55), [`Migration20261212120000_QuestionTypes`](../apps/api/src/infrastructure/persistence/migrations/Migration20261212120000_QuestionTypes.ts)                                 |
-| Input per type in the web client         | [`AnswerInput`](../apps/web/src/components/match/answer-input.tsx#L12)                                                                                                                                                                                                       |
-| Tests                                    | [`test/domain/question-type`](../apps/api/test/domain/question-type), [`player-answer.test.ts`](../apps/api/test/domain/player-answer.test.ts)                                                                                                                               |
+| Part                                | Code                                                                                                                                                                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Common interface of a question type | [`QuestionType`](../apps/api/src/domain/catalog/question-type/question-type.ts#L11)                                                                                                                                                                  |
+| The three types                     | [`MultipleChoice`](../apps/api/src/domain/catalog/question-type/multiple-choice.ts#L13), [`TextEntry`](../apps/api/src/domain/catalog/question-type/text-entry.ts#L11), [`WordOrder`](../apps/api/src/domain/catalog/question-type/word-order.ts#L7) |
+| Given answer and its accuracy       | [`Answer`](../apps/api/src/domain/catalog/question-type/answer.ts#L5), [`PlayerAnswer`](../apps/api/src/domain/match/player-answer.ts#L5), [`Match.answer`](../apps/api/src/domain/match/match.ts#L229)                                              |
+| Storage of the type as JSON         | [`QuestionTypeType`](../apps/api/src/infrastructure/persistence/schemas/question-type.type.ts#L55), [`Migration20261212120000_QuestionTypes`](../apps/api/src/infrastructure/persistence/migrations/Migration20261212120000_QuestionTypes.ts)        |
+| Input per type in the web client    | [`AnswerInput`](../apps/web/src/components/match/answer-input.tsx#L12)                                                                                                                                                                               |
+| Tests                               | [`test/domain/question-type`](../apps/api/test/domain/question-type), [`player-answer.test.ts`](../apps/api/test/domain/player-answer.test.ts)                                                                                                       |
 
 ### 4.3 In-app notifications
 
