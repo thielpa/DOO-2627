@@ -289,9 +289,17 @@ The diagram groups the target architecture into four subsystems:
    the separate `Real-Time Gateway` in the diagram is planned (see 4.1).
 3. **Persistence & Cache:** the current `Main Database` is PostgreSQL through MikroORM. Redis /
    Valkey appears in the target diagram but is not currently used.
-4. **External systems (planned):** an `Identity Provider` and a `Notification Provider` appear in
-   the target diagram. Login currently uses the local Player and Session model, and no external push
-   provider is integrated.
+4. **External systems (planned):** an `Identity Provider`, a `Notification Provider` and a
+   `Social Media Platform` (for sharing results) appear in the target diagram. Login currently uses
+   the local Player and Session model, and no external provider is integrated.
+
+The dashed black frame is the **system boundary**: the client, the server and the persistence are
+inside, because we build and run them. The external systems are outside and are only reached
+through an interface over HTTPS.
+
+**How to read a component.** Each rounded box inside a component is one capability from the
+EventStorming board: its name, the commands it handles and, after a •, the domain events it raises.
+The fill colour shows the subdomain. The legend of the diagram explains the same.
 
 | Module            | Responsibilities                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------------- |
@@ -304,19 +312,28 @@ The diagram groups the target architecture into four subsystems:
 | Real-Time Gateway | Planned: live match session (WebSocket), presence and reconnection.                                     |
 | Notification      | Turns match events into stored notifications, delivers them per channel, serves the bell (see 4.3).     |
 
-| From              | To                    | Trigger                                                      |
-| ----------------- | --------------------- | ------------------------------------------------------------ |
-| Account / Profile | Matchmaking           | authenticated Player selects a mode                          |
-| Matchmaking       | Match / Gameplay      | match created (random search or accepted friend challenge)   |
-| Match / Gameplay  | Gamification          | match completed or expired → score, badges, daily quests     |
-| Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match                     |
-| Notification      | Notification Provider | planned push and e-mail delivery                             |
-| Match / Gameplay  | Notification          | turn passed, match completed or expired (domain events, 4.3) |
-| React Web App     | Notification          | polls `GET /api/notifications` every 5 s (4.3)               |
-| Account / Profile | Identity Provider     | planned: external login (today local username and password)  |
+| From              | To                    | Trigger                                                           |
+| ----------------- | --------------------- | ----------------------------------------------------------------- |
+| Matchmaking       | Account / Profile     | reads the Player: language for a search, username for a challenge |
+| Matchmaking       | Match / Gameplay      | match created (random search or accepted friend challenge)        |
+| Match / Gameplay  | Gamification          | match completed or expired → score, badges, daily quests          |
+| Real-Time Gateway | Match / Gameplay      | planned: answer received in a live match                          |
+| Notification      | Notification Provider | planned push and e-mail delivery                                  |
+| Match / Gameplay  | Notification          | turn passed, match completed or expired (domain events, 4.3)      |
+| React Web App     | Notification          | polls `GET /api/notifications` every 5 s (4.3)                    |
+| Account / Profile | Identity Provider     | planned: external login (today local username and password)       |
+| Social            | Gamification          | planned: reads the score of a finished match to share it          |
+| Social            | Social Media Platform | planned: share a result                                           |
 
 The in-app notifications go through the Notification context. The external Notification Provider
 stays planned for e-mail or push; it would be reached by a future sender of that context (4.3).
+
+The arrow between Account / Profile and Matchmaking is a real call, not the UI flow: the
+Matchmaking use cases read the `Player` (its language for a random search, a username for a friend
+challenge). Matchmaking sends no notification today; a new friend challenge appears in the list on
+the start page. A "challenge received" notification would be a new type in the Notification
+context, triggered by an event from Matchmaking, so Matchmaking would not call the Notification
+Interface itself (4.3).
 
 The API is layered (see [architecture.md](architecture.md)); the modules are folders inside the
 layers (e.g. `domain/match`, `domain/matchmaking`).
