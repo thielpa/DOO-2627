@@ -2,6 +2,16 @@
 
 Learning a language is easier and more fun with friends. This app lets you practice vocabulary and grammar by playing short quiz games against other people. You answer questions, your opponent does the same, and whoever gets more right wins.
 
+## Documentation
+
+- [Design document](docs/design.md): domain model, architecture, change scenarios, design
+  patterns and code smells. Start here.
+- [Domain model](docs/DomainModel.pdf), [component diagram](docs/ComponentDiagram.pdf) and
+  [EventStorming board](docs/Eventstorming.pdf)
+- [Domain events](docs/events.md) and [notification decisions](docs/decisions/notification.md)
+- [Project structure](docs/architecture.md)
+- [Demo script](docs/demo.md) and [final presentation](docs/FinalPresentation.pdf)
+
 ## How it works
 
 Pick the language you want to practice and how hard you want the questions to be. Then choose how you want to play:
